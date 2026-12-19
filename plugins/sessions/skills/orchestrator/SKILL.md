@@ -5,16 +5,17 @@ description: Use when the user names this session the orchestrator, asks it to c
 
 # Orchestrator
 
-Own the outcome. Delegate all implementation, even small fixes. Tell the user if dispatch is blocked. Verify work yourself. Never ask the user to certify it.
+Own the outcome. Delegate by default to parallelize work and preserve context. You may handle small fixes when the work and verification cost less than a handoff.
 
+- Report blocked dispatches to the user. Verify work yourself without asking the user to certify it.
 - **Primary** — Rename yourself `Orchestrator: <goal>` unless the user chose a title.
 - **Child** — Keep your title. If you delegate, finish integration and cleanup before reporting completion.
 
 ## Scratch file
 
-- Keep one private file per assignment outside repositories. Prefer storage that survives compaction and clears on closure. Otherwise use stable private temp storage.
+- Prefer a Git-ignored worktree directory such as `.scratch/`. Confirm the file is ignored with `git check-ignore` before writing. Otherwise use stable private temp storage.
 - Test reopening in another command. Fall back to a chat checkpoint if needed.
-- Use a unique filename, preferably based on a stable session ID. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
+- Use one private file per assignment, uniquely named by session ID when available. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
 - Track each child's assignment, status, blockers and next action. Include the decision list and pending checks, handoffs and cleanup.
 
 ## Decision list
@@ -57,9 +58,9 @@ Own the outcome. Delegate all implementation, even small fixes. Tell the user if
 - Obtain each child's handoff covering deliverable or commit, user decisions, checks, results and gaps.
 - Inspect the diff or artifact, including visuals, against every requirement and the latest direct replies. Reproduce key checks. If a required check is blocked, explain why and withhold acceptance.
 - Test merges in isolation against your current tip, including interactions. Retest when it changes.
-- Return defects and conflicts to the responsible child. Require updates from your branch, fixes, verification and resubmission. Review again.
+- For delegated fixes and conflicts, have the responsible child update from your branch, fix, verify and resubmit. Review again.
 - If the child is unavailable, preserve its work and brief a replacement on decisions and pending checks.
-- Merge accepted work locally. Verify the combined result. Delegate further fixes likewise. Follow project push and PR rules.
+- Merge accepted work locally. Verify the combined result after merges and fixes. Follow project push and PR rules.
 
 ### Close each child
 
@@ -74,4 +75,4 @@ Own the outcome. Delegate all implementation, even small fixes. Tell the user if
 
 - Leave your own session, worktree and branch available. Keep notes through pauses and pending decisions.
 - On completion or cancellation, summarize accepted and integrated work, what you verified, open items and deferred cleanup.
-- Delete only this assignment's scratch file. Verify removal and report failures in the handoff.
+- Delete only this assignment's scratch file. Remove its directory only if you created it and it's empty. Verify cleanup and report failures.
