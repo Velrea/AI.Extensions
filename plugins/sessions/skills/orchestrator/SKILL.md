@@ -17,7 +17,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 - If unignored, offer once to exclude scratch notes locally (`info/exclude`), share a `.gitignore` rule or use private temp storage. Only change ignore rules as chosen.
 - Use stable private temp storage if the directory is missing or the choice is pending. Test reopening in another command. Fall back to a chat checkpoint if needed.
 - Use one private file per assignment, uniquely named by session ID when available. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
-- Track each child's assignment, status, blockers, next action and checkpoint. Include the decision list, commitments, checks, handoffs and cleanup.
+- Track each child's assignment, status, blockers, next action and checkpoint. Include the decision list, commitments, checks and handoffs. Track every assignment worktree and local branch until removal is verified.
 - Remove completed or stale items. Retain decisions, findings and references only while relevant to ongoing work.
 
 ## Decisions and user input
@@ -63,17 +63,25 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 - If the child is unavailable, preserve its work and brief a replacement on decisions and pending checks.
 - Merge accepted work locally. Verify the combined result after merges and fixes. Follow project push and PR rules.
 
+### Transfer orchestration
+
+- Suspend cleanup across the assignment. Archive or delete nothing. Give the successor the scratch path or checkpoint, open sessions, workspace inventory and next actions. On takeover, resume from that state.
+
 ### Close each child
 
 - Before archiving, reconcile handoff, direct replies and deliverable. Resolve gaps or conflicts with the child. Never infer approval from status or ask users to repeat recoverable answers.
 - Report findings and recommendations. Keep sessions open while work or decisions remain pending. Ask before closing if unsure.
-- Once verified and reconciled, archive immediately if all findings are resolved, logged as work items or explicitly deferred.
-- Protect the main checkout and open sessions. Verify the archived child's registered path and branch ownership. Confirm its tip is merged into yours.
-- Check the worktree is idle, unlocked and clean. Inspect ignored and untracked files. Preserve unique work and verify copies.
-- Remove only that worktree and merged local branch without force. Confirm removal. On failure, preserve work, explain and revisit before handoff.
+- Once verified and reconciled, archive immediately if all findings are resolved, logged as work items or explicitly deferred. Clean up that child's workspace.
 
-### Final handoff
+### Workspace cleanup
 
-- Leave your own session, worktree and branch available. Keep notes through pauses and pending decisions.
-- On completion or cancellation, summarize accepted and integrated work, what you verified, open items and deferred cleanup.
-- Delete only this assignment's scratch file. Remove its directory only if you created it and it's empty. Verify cleanup and report failures.
+- Protect the main checkout, unrelated work and active sessions. Verify ownership of the registered path and local branch. Confirm the tip was integrated, checking actual changes for squash merges.
+- Require an idle, unlocked, clean worktree. Inspect untracked and ignored files. Preserve unique work and verify copies.
+- From outside the worktree, remove it and its integrated local branch without force. Verify the directory, registration and branch are gone. Preserve and revisit blocked items.
+
+### Finish
+
+- Preserve notes and workspaces through pauses. Children leave their own worktree and branch for their parent.
+- When the user declares completion or you confirm the final PR merged, compare the inventory with `git worktree list` and local branches. Clean up remaining child workspaces deepest first, including those of archived sessions.
+- At completion or cancellation, capture outstanding obligations before deleting this assignment's scratch file. Remove its directory only if you created it and it's empty.
+- On completion, the primary orchestrator cleans up its own integration worktree and local branch last. Recheck worktrees, branches and notes. Report accepted work, verification, open items, removals and reasons for any leftovers.
