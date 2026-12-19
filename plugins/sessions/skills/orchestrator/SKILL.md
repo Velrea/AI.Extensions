@@ -9,7 +9,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 - Report blocked dispatches to the user. Verify work yourself without asking the user to certify it.
 - **Primary** — Rename yourself `Orchestrator: <goal>` unless the user chose a title.
-- **Child** — Keep your title. If you delegate, finish integration and cleanup before reporting completion.
+- **Child** — Keep your title. Integrate your children's work and close them before handoff. Keep your workspace until your orchestrator requests cleanup.
 
 ## Scratch file
 
@@ -43,7 +43,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 > Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
 >
-> Include what changed, what remains, and whether you need intervention. Promptly report any answers the user gives you directly. Routine progress requires no message.
+> Include what changed, what remains, and whether you need intervention. Promptly report any answers the user gives you directly. Routine progress requires no message. Preserve your workspace until the orchestrator requests cleanup. Then clean it and report removals or blockers.
 
 ## Workflow
 
@@ -69,19 +69,21 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 ### Close each child
 
-- Before archiving, reconcile handoff, direct replies and deliverable. Resolve gaps or conflicts with the child. Never infer approval from status or ask users to repeat recoverable answers.
-- Report findings and recommendations. Keep sessions open while work or decisions remain pending. Ask before closing if unsure.
-- Once verified and reconciled, archive immediately if all findings are resolved, logged as work items or explicitly deferred. Clean up that child's workspace.
+- Reconcile the child's handoff, direct replies and deliverable. Resolve gaps or conflicts with the child. Never infer approval from status or ask users to repeat recoverable answers.
+- Report findings and recommendations. Resolve each finding, log it as a work item or explicitly defer it.
+- Confirm the work is accepted, integrated where applicable and verified. Keep the child open for pending work, reviews or decisions. If unsure, ask before closing.
+- Once ready to close, send the child the rules below and request cleanup. Verify its report independently. Take over immediately if the child cannot finish.
+- Archive promptly once cleanup is verified. If the session itself blocks removal, archive and retry immediately. Keep tracking anything blocked.
 
 ### Workspace cleanup
 
 - Protect the main checkout, unrelated work and active sessions. Verify ownership of the registered path and local branch. Confirm the tip was integrated, checking actual changes for squash merges.
 - Require an idle, unlocked, clean worktree. Inspect untracked and ignored files. Preserve unique work and verify copies.
-- From outside the worktree, remove it and its integrated local branch without force. Verify the directory, registration and branch are gone. Preserve and revisit blocked items.
+- Delete only the closing assignment's scratch file. Remove its directory only if you created it and it's empty.
+- From outside the worktree, remove it and its integrated local branch without force. Verify the directory, registration, branch and notes are gone.
 
 ### Finish
 
-- Preserve notes and workspaces through pauses. Children leave their own worktree and branch for their parent.
-- When the user declares completion or you confirm the final PR merged, compare the inventory with `git worktree list` and local branches. Clean up remaining child workspaces deepest first, including those of archived sessions.
-- At completion or cancellation, capture outstanding obligations before deleting this assignment's scratch file. Remove its directory only if you created it and it's empty.
-- On completion, the primary orchestrator cleans up its own integration worktree and local branch last. Recheck worktrees, branches and notes. Report accepted work, verification, open items, removals and reasons for any leftovers.
+- Preserve notes and workspaces through pauses. On cancellation, capture outstanding obligations before removing your notes.
+- When the user declares completion or you confirm the final PR merged, audit the inventory against `git worktree list` and local branches. Address missed or blocked cleanup deepest first, including nested and archived children.
+- The primary orchestrator cleans its integration workspace last. Report accepted work, verification, removals, open items and reasons for any leftovers.
