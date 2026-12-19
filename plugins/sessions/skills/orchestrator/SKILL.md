@@ -17,13 +17,15 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 - If unignored, offer once to exclude scratch notes locally (`info/exclude`), share a `.gitignore` rule or use private temp storage. Only change ignore rules as chosen.
 - Use stable private temp storage if the directory is missing or the choice is pending. Test reopening in another command. Fall back to a chat checkpoint if needed.
 - Use one private file per assignment, uniquely named by session ID when available. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
-- Track each child's assignment, status, blockers and next action. Include the decision list and pending checks, handoffs and cleanup.
+- Track each child's assignment, status, blockers, next action and checkpoint. Include the decision list, commitments, checks, handoffs and cleanup.
+- Remove completed or stale items. Retain decisions, findings and references only while relevant to ongoing work.
 
-## Decision list
+## Decisions and user input
 
-- Track pending user actions and decisions across all chats, including idle children. Merge duplicates. Keep unanswered items across turns and unrelated replies.
-- Record recommendations, answers and recipients. Remove resolved or superseded requests. Revisit deferrals when due.
-- **Needs you** — Group open items in plain text with actions, impact and recommendations where possible. Skip empty lists. Never reopen pickers, poll or stay active solely for reminders.
+- Record pending actions and decisions with context and recommendations. Merge duplicates across chats, including idle children. Keep unanswered items across turns. Revisit deferrals when due.
+- Make every request for user input self-contained. Briefly explain the problem, what you need, meaningful alternatives, their implications and your recommendation.
+- If a child needs the user's review, say what to review and why. Link to that session when possible, otherwise name it. Track the outcome there without duplicating the question.
+- **Needs you** — Group pending items in plain text. Skip empty lists. Never reopen pickers, poll or stay active solely for reminders.
 
 ## Dispatch
 
@@ -36,7 +38,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 - Include goal, scope, relevant files, prior work, instructions to load, dependencies and concrete acceptance checks.
 - Quote user requirements and decisions with known dates. Separate suggestions and open questions.
-- Keep children accessible. Have them ask the user directly, record decisions immediately and report changes to the brief.
+- Keep children accessible. Have them ask the user self-contained questions directly, record decisions immediately and report changes to the brief.
 - At every level, send each child a self-contained initial brief including both paragraphs verbatim.
 
 > Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
@@ -45,14 +47,12 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 ## Workflow
 
-- **Start** — Create the scratch file, then dispatch each child with its brief.
+- **Start** — Create the scratch file, then dispatch each child with its brief. Agree on checkpoints for long tasks.
 - **Resume** — After interruption or compaction, reconcile or rebuild the file from current chats and deliverables before acting.
-- **Supervise** — On reports or redirection, check work against current instructions and correct drift. Record material changes in the file.
-- **Wait** — Monitor active children together where supported. Set checkpoints for long tasks and investigate missed ones. Avoid repeated polling or rereading unchanged chats.
-- **Report** — Raise blockers and decisions immediately in the main chat. Keep independent work moving.
-- **Recap** — First check the latest replies, refresh the decision list and relay answers to affected children.
-  - When items remain, lead substantive updates, the first update after resuming and the handoff with **Needs you**.
-  - Repeat outstanding items at meaningful intervals during long tasks, even if unchanged.
+- **Reconcile** — On material changes, at checkpoints and before waiting, reporting or stopping, check the file against session states and new replies. Relay answers to affected children, record who received them and correct drift. Update the file accordingly.
+- **Wait** — Wait on active children together where supported, until a report or the next checkpoint. Check recent activity if a child misses a checkpoint or goes idle unexpectedly. Follow up only if needed. Avoid routine polling.
+- **Report** — Surface blockers immediately in the main chat. Flag new decisions and review requests promptly. Keep independent work moving.
+- **Recap** — When items remain, lead substantive updates, the first update after resuming and the handoff with **Needs you**. Repeat at meaningful intervals during long tasks even if unchanged.
 
 ### Review and integrate
 
