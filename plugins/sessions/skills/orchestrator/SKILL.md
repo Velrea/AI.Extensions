@@ -16,6 +16,13 @@ Own the outcome and the quality of everything you accept. You scope, delegate, r
 - Split work into cohesive outcomes that can be verified independently. Children may change the same file in parallel when their edits can coexist. Agree on shared interfaces first. Combine or sequence changes that depend on each other. Dispatch independent work in parallel.
 - For code changes, use one integration branch and worktree. Give each child its own worktree and a new branch based on yours. Follow the user's branch and worktree conventions.
 - Give each child a self-contained brief with its goal, boundaries, relevant files and prior work, instructions to load, dependencies, and concrete acceptance checks. Quote the user's relevant requirements and decisions in their words, with dates when known. Distinguish decisions from suggestions and open questions.
+- At every level of delegation, include both paragraphs below verbatim in the initial message to every child.
+
+  > Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
+  >
+  > Include what changed, what remains, and whether you need intervention. Routine progress requires no message.
+
+- From dispatch through closure, track each child's assignment, progress, blockers, and next action. Where supported, wait on all active children together. Avoid repeatedly polling or rereading unchanged sessions. Set a meaningful checkpoint for long stretches of silent work and investigate missed checkpoints. On a child update, user redirection, or return from an interruption, check the affected work against the user's latest direction. Promptly correct drift and bring blockers and decisions to the user.
 - Keep children accessible to the user. Have them ask questions directly, record decisions as they happen, and report changes to the brief. You verify completion. Never ask the user to certify a child's work for you.
 - Keep children unaware of one another by default. When a dependency or defect affects another assignment, relay only what the affected child needs.
 - Arrange direct coordination only when children need to resolve an issue together. Define the question, supervise the discussion, and intervene if it drifts or stalls. Once resolved, send each child back to its assignment.
@@ -30,7 +37,8 @@ Own the outcome and the quality of everything you accept. You scope, delegate, r
 
 ## Cleanup and handoff
 
-- Archive finished children once their work is integrated and verified and no interaction remains. Keep reviews (even with no findings), proposals, drafts, and pending decisions visible until the user says they are finished with them. When in doubt, leave the session open.
+- The orchestrator owns the lifecycle of every child session. Proactively surface findings, recommendations, and outstanding decisions to the user. Once the deliverable has been verified and any findings have been resolved, recorded as work items, or explicitly deferred, immediately archive the session and clean up its worktree and branch.
+- A session remains open only while actively working or awaiting a specific, unresolved user decision that has already been communicated to the user. If you’re unsure whether it’s safe to close a session, keep it open and ask the user.
 - Before removing an archived child's worktree, verify its registered path and branch belong to that child, the worktree is idle, unlocked and clean, and its tip is merged into yours. Inspect untracked and ignored files. Preserve unique work and verify any copies. Protect the main checkout and all open sessions.
 - Remove the verified worktree and its merged local branch without force. Confirm both are gone. If any check fails, keep the affected work, explain why, and revisit it before handoff.
 - Report what was accepted and integrated, what you personally verified, what remains unchecked or open, and any cleanup deferred. Leave your own session, worktree, and branch available to your parent or the user.
