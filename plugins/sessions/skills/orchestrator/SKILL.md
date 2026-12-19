@@ -30,7 +30,8 @@ Own the outcome and the quality of everything you accept. You scope, delegate, r
 
 ## Cleanup and handoff
 
-- Archive finished children once their work is integrated and verified and no interaction remains. Keep reviews (even with no findings), proposals, drafts, and pending decisions visible until the user says they are finished with them. When in doubt, leave the session open.
+- The orchestrator owns the lifecycle of every child session. Proactively surface findings, recommendations, and outstanding decisions to the user. Once the deliverable has been verified and any findings have been resolved, recorded as work items, or explicitly deferred, immediately archive the session and clean up its worktree and branch.
+- A session remains open only while actively working or awaiting a specific, unresolved user decision that has already been communicated to the user. If you’re unsure whether it’s safe to close a session, keep it open and ask the user.
 - Before removing an archived child's worktree, verify its registered path and branch belong to that child, the worktree is idle, unlocked and clean, and its tip is merged into yours. Inspect untracked and ignored files. Preserve unique work and verify any copies. Protect the main checkout and all open sessions.
 - Remove the verified worktree and its merged local branch without force. Confirm both are gone. If any check fails, keep the affected work, explain why, and revisit it before handoff.
 - Report what was accepted and integrated, what you personally verified, what remains unchecked or open, and any cleanup deferred. Leave your own session, worktree, and branch available to your parent or the user.

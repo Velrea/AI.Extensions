@@ -1,6 +1,6 @@
 # Sessions
 
-Give one session responsibility for the whole task. The orchestrator sends independent assignments to child sessions, reviews their work, and verifies the combined result. It keeps drafts and reviews available for you to read, even when a review finds no issues.
+Give one session responsibility for the whole task. The orchestrator sends independent assignments to child sessions, reviews their work, and verifies the combined result. It brings decisions to you, archives finished sessions, and asks before closing one if cleanup might be unsafe.
 
 ## Install
 
