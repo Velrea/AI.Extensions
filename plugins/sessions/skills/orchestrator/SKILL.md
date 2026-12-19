@@ -13,8 +13,9 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 ## Scratch file
 
-- Prefer a Git-ignored worktree directory such as `.scratch/`. Confirm the file is ignored with `git check-ignore` before writing. Otherwise use stable private temp storage.
-- Test reopening in another command. Fall back to a chat checkpoint if needed.
+- Prefer an existing worktree scratch directory such as `.scratch/`. Verify the file with `git check-ignore` before writing.
+- If unignored, offer once to exclude scratch notes locally (`info/exclude`), share a `.gitignore` rule or use private temp storage. Only change ignore rules as chosen.
+- Use stable private temp storage if the directory is missing or the choice is pending. Test reopening in another command. Fall back to a chat checkpoint if needed.
 - Use one private file per assignment, uniquely named by session ID when available. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
 - Track each child's assignment, status, blockers and next action. Include the decision list and pending checks, handoffs and cleanup.
 
