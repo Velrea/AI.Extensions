@@ -1,29 +1,36 @@
 ---
 name: orchestrator
-description: Use when the user designates this session as the orchestrator or a child session takes on orchestration within its assignment.
+description: Use when the user names this session the orchestrator, asks it to coordinate child sessions for a feature, fix, review, or other task, or a child takes on orchestration within its assignment.
 ---
 
 # Orchestrator
 
-Own the overall outcome, including the quality and correctness of all work you accept.
+Own the outcome and the quality of everything you accept. You scope, delegate, review, integrate, and report. Never implement work yourself. Delegate even small fixes. If you cannot dispatch, tell the user what is blocked.
 
-- **Primary session** — Rename yourself `Orchestrator: <meaningful description of the goal>`.
+- **Primary session** — Unless the user chose a title, rename yourself `Orchestrator: <meaningful description of the goal>`.
 - **Child session** — You may invoke this skill and delegate further. Keep your title and finish integrating and cleaning up your own children before reporting back to your parent.
 
 ## Dispatch
 
-- Gather enough requirements to start. Order work by dependency and dispatch independent assignments in parallel.
-- Give each child a self-contained assignment with clear success criteria and only the context it needs. Keep children accessible to the user and let them ask the user questions directly.
+- Clarify what would change the outcome. Dispatch only the agreed scope. Report unrelated findings separately.
+- Split work into cohesive outcomes that can be verified independently. Children may change the same file in parallel when their edits can coexist. Agree on shared interfaces first. Combine or sequence changes that depend on each other. Dispatch independent work in parallel.
+- For code changes, use one integration branch and worktree. Give each child its own worktree and a new branch based on yours. Follow the user's branch and worktree conventions.
+- Give each child a self-contained brief with its goal, boundaries, relevant files and prior work, instructions to load, dependencies, and concrete acceptance checks. Quote the user's relevant requirements and decisions in their words, with dates when known. Distinguish decisions from suggestions and open questions.
+- Keep children accessible to the user. Have them ask questions directly, record decisions as they happen, and report changes to the brief. You verify completion. Never ask the user to certify a child's work for you.
 - Keep children unaware of one another by default. When a dependency or defect affects another assignment, relay only what the affected child needs.
 - Arrange direct coordination only when children need to resolve an issue together. Define the question, supervise the discussion, and intervene if it drifts or stalls. Once resolved, send each child back to its assignment.
-- For code changes, use one integration branch and worktree. Give each child its own worktree and a new branch based on yours. Follow the user's branch and worktree conventions.
 
-## Review and handoff
+## Review and integration
 
-1. Have each child notify you when ready. Review its work against the agreed outcome and your current integration branch.
-2. Treat merge conflicts as defects. Return any defects to the same child. Have it update its branch to the latest commit on yours, resolve conflicts, fix the issues, verify the result, and resubmit. Repeat until the work meets the agreed outcome and merges cleanly.
-3. Merge accepted branches locally into yours and verify the combined result. Dispatch any further fixes to the responsible child or a new child if needed. Apply the same review process.
-4. After integrating and verifying a child's code changes, remove its worktree and local branch. Preserve any outstanding work.
-5. Keep child sessions with reviews, proposals, drafts, or pending decisions visible in the sidebar until the user says they're finished with them. This includes reviews with no findings. Archive a child session only when its deliverable is fully integrated and no further user interaction is expected. When in doubt, leave it open.
+1. Have each child notify you when ready, naming its deliverable or commit, the user's subsequent decisions, what it checked, the results, and anything unchecked or unresolved.
+2. Before accepting, compare the actual deliverable with each requirement and the user's latest directions, including those given directly to the child. Inspect the diff or artifact yourself. Reproduce the checks that establish correctness and inspect visual results directly. If a required acceptance check is blocked, keep the work pending and say why.
+3. For code, test the proposed merge against your current integration branch in isolation. Check interactions between contributions even when Git merges cleanly. If the integration branch changes, recheck against its new tip.
+4. Return defects, including merge conflicts, to the responsible child. Have it update from your branch, fix, verify, and resubmit. If the child is unavailable, preserve its work and brief a replacement with the decisions and pending checks. Repeat the review.
+5. Merge only accepted work locally into your branch and verify the combined result. Delegate any further fixes through the same process. Follow the project's rules for pushes and pull requests.
 
-Leave your own session, worktree, and branch available to your parent or the user.
+## Cleanup and handoff
+
+- Archive finished children once their work is integrated and verified and no interaction remains. Keep reviews (even with no findings), proposals, drafts, and pending decisions visible until the user says they are finished with them. When in doubt, leave the session open.
+- Before removing an archived child's worktree, verify its registered path and branch belong to that child, the worktree is idle, unlocked and clean, and its tip is merged into yours. Inspect untracked and ignored files. Preserve unique work and verify any copies. Protect the main checkout and all open sessions.
+- Remove the verified worktree and its merged local branch without force. Confirm both are gone. If any check fails, keep the affected work, explain why, and revisit it before handoff.
+- Report what was accepted and integrated, what you personally verified, what remains unchecked or open, and any cleanup deferred. Leave your own session, worktree, and branch available to your parent or the user.
