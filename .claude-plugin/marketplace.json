@@ -18,6 +18,10 @@
       "source": "./plugins/project"
     },
     {
+      "name": "sessions",
+      "source": "./plugins/sessions"
+    },
+    {
       "name": "workshop",
       "source": "./plugins/workshop"
     }

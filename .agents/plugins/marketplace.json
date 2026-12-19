@@ -1,0 +1,20 @@
+{
+  "name": "ai-extensions",
+  "interface": {
+    "displayName": "AI.Extensions"
+  },
+  "plugins": [
+    {
+      "name": "sessions",
+      "source": {
+        "source": "local",
+        "path": "./plugins/sessions"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
