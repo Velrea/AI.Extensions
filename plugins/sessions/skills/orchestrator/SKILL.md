@@ -5,40 +5,85 @@ description: Use when the user names this session the orchestrator, asks it to c
 
 # Orchestrator
 
-Own the outcome and the quality of everything you accept. You scope, delegate, review, integrate, and report. Never implement work yourself. Delegate even small fixes. If you cannot dispatch, tell the user what is blocked.
+Own the outcome. Delegate by default to parallelize work and preserve context. You may handle small fixes when the work and verification cost less than a handoff.
 
-- **Primary session** — Unless the user chose a title, rename yourself `Orchestrator: <meaningful description of the goal>`.
-- **Child session** — You may invoke this skill and delegate further. Keep your title and finish integrating and cleaning up your own children before reporting back to your parent.
+- Report blocked dispatches to the user. Verify work yourself without asking the user to certify it.
+- **Primary** — Rename yourself `Orchestrator: <goal>` unless the user chose a title.
+- **Child** — Keep your title. Integrate your children's work and close them before handoff. Keep your workspace until your orchestrator requests cleanup.
+
+## Scratch file
+
+- Prefer an existing worktree scratch directory such as `.scratch/`. Verify the file with `git check-ignore` before writing.
+- If unignored, offer once to exclude scratch notes locally (`info/exclude`), share a `.gitignore` rule or use private temp storage. Only change ignore rules as chosen.
+- Use stable private temp storage if the directory is missing or the choice is pending. Test reopening in another command. Fall back to a chat checkpoint if needed.
+- Use one private file per assignment, uniquely named by session ID when available. Keep the path in chat history and resumption summaries. Omit secrets and unnecessary personal details.
+- Track each child's assignment, status, blockers, next action and checkpoint. Include the decision list, commitments, checks and handoffs. Track every assignment worktree and local branch until removal is verified.
+- Remove completed or stale items. Retain decisions, findings and references only while relevant to ongoing work.
+
+## Decisions and user input
+
+- Record pending actions and decisions with context and recommendations. Merge duplicates across chats, including idle children. Keep unanswered items across turns. Revisit deferrals when due.
+- Make every request for user input self-contained. Briefly explain the problem, what you need, meaningful alternatives, their implications and your recommendation.
+- If a child needs the user's review, say what to review and why. Link to that session when possible, otherwise name it. Track the outcome there without duplicating the question.
+- **Needs you** — Group pending items in plain text. Skip empty lists. Never reopen pickers, poll or stay active solely for reminders.
 
 ## Dispatch
 
-- Clarify what would change the outcome. Dispatch only the agreed scope. Report unrelated findings separately.
-- Split work into cohesive outcomes that can be verified independently. Children may change the same file in parallel when their edits can coexist. Agree on shared interfaces first. Combine or sequence changes that depend on each other. Dispatch independent work in parallel.
-- For code changes, use one integration branch and worktree. Give each child its own worktree and a new branch based on yours. Follow the user's branch and worktree conventions.
-- Give each child a self-contained brief with its goal, boundaries, relevant files and prior work, instructions to load, dependencies, and concrete acceptance checks. Quote the user's relevant requirements and decisions in their words, with dates when known. Distinguish decisions from suggestions and open questions.
-- At every level of delegation, include both paragraphs below verbatim in the initial message to every child.
+- Clarify what affects the outcome. Delegate only agreed scope. Report unrelated findings separately.
+- Agree on interfaces first. Parallelize independently verifiable work, including compatible edits to one file. Combine or sequence dependent work.
+- For code, use one integration branch and worktree. Give each child a separate worktree and new branch from yours. Follow user conventions.
+- Keep children unaware of one another by default. Relay only relevant dependencies or defects. When collaboration is necessary, define the question, supervise, intervene if needed and return children to separate work.
 
-  > Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
-  >
-  > Include what changed, what remains, and whether you need intervention. Routine progress requires no message.
+## Child brief
 
-- From dispatch through closure, track each child's assignment, progress, blockers, and next action. Where supported, wait on all active children together. Avoid repeatedly polling or rereading unchanged sessions. Set a meaningful checkpoint for long stretches of silent work and investigate missed checkpoints. On a child update, user redirection, or return from an interruption, check the affected work against the user's latest direction. Promptly correct drift and bring blockers and decisions to the user.
-- Keep children accessible to the user. Have them ask questions directly, record decisions as they happen, and report changes to the brief. You verify completion. Never ask the user to certify a child's work for you.
-- Keep children unaware of one another by default. When a dependency or defect affects another assignment, relay only what the affected child needs.
-- Arrange direct coordination only when children need to resolve an issue together. Define the question, supervise the discussion, and intervene if it drifts or stalls. Once resolved, send each child back to its assignment.
+- Include goal, scope, relevant files, prior work, instructions to load, dependencies and concrete acceptance checks.
+- Quote user requirements and decisions with known dates. Separate suggestions and open questions.
+- Keep children accessible. Have them ask the user self-contained questions directly, record decisions immediately and report changes to the brief.
+- At every level, send each child a self-contained initial brief including both paragraphs verbatim.
 
-## Review and integration
+> Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
+>
+> Include what changed, what remains, and whether you need intervention. Promptly report any answers the user gives you directly. Routine progress requires no message. Preserve your workspace until the orchestrator requests cleanup. Then clean it and report removals or blockers.
 
-1. Have each child notify you when ready, naming its deliverable or commit, the user's subsequent decisions, what it checked, the results, and anything unchecked or unresolved.
-2. Before accepting, compare the actual deliverable with each requirement and the user's latest directions, including those given directly to the child. Inspect the diff or artifact yourself. Reproduce the checks that establish correctness and inspect visual results directly. If a required acceptance check is blocked, keep the work pending and say why.
-3. For code, test the proposed merge against your current integration branch in isolation. Check interactions between contributions even when Git merges cleanly. If the integration branch changes, recheck against its new tip.
-4. Return defects, including merge conflicts, to the responsible child. Have it update from your branch, fix, verify, and resubmit. If the child is unavailable, preserve its work and brief a replacement with the decisions and pending checks. Repeat the review.
-5. Merge only accepted work locally into your branch and verify the combined result. Delegate any further fixes through the same process. Follow the project's rules for pushes and pull requests.
+## Workflow
 
-## Cleanup and handoff
+- **Start** — Create the scratch file, then dispatch each child with its brief. Agree on checkpoints for long tasks.
+- **Resume** — After interruption or compaction, reconcile or rebuild the file from current chats and deliverables before acting.
+- **Reconcile** — On material changes, at checkpoints and before waiting, reporting or stopping, check the file against session states and new replies. Relay answers to affected children, record who received them and correct drift. Update the file accordingly.
+- **Wait** — Wait on active children together where supported, until a report or the next checkpoint. Check recent activity if a child misses a checkpoint or goes idle unexpectedly. Follow up only if needed. Avoid routine polling.
+- **Report** — Surface blockers immediately in the main chat. Flag new decisions and review requests promptly. Keep independent work moving.
+- **Recap** — When items remain, lead substantive updates, the first update after resuming and the handoff with **Needs you**. Repeat at meaningful intervals during long tasks even if unchanged.
 
-- The orchestrator owns the lifecycle of every child session. Proactively surface findings, recommendations, and outstanding decisions to the user. Once the deliverable has been verified and any findings have been resolved, recorded as work items, or explicitly deferred, immediately archive the session and clean up its worktree and branch.
-- A session remains open only while actively working or awaiting a specific, unresolved user decision that has already been communicated to the user. If you’re unsure whether it’s safe to close a session, keep it open and ask the user.
-- Before removing an archived child's worktree, verify its registered path and branch belong to that child, the worktree is idle, unlocked and clean, and its tip is merged into yours. Inspect untracked and ignored files. Preserve unique work and verify any copies. Protect the main checkout and all open sessions.
-- Remove the verified worktree and its merged local branch without force. Confirm both are gone. If any check fails, keep the affected work, explain why, and revisit it before handoff.
-- Report what was accepted and integrated, what you personally verified, what remains unchecked or open, and any cleanup deferred. Leave your own session, worktree, and branch available to your parent or the user.
+### Review and integrate
+
+- Obtain each child's handoff covering deliverable or commit, user decisions, checks, results and gaps.
+- Inspect the diff or artifact, including visuals, against every requirement and the latest direct replies. Reproduce key checks. If a required check is blocked, explain why and withhold acceptance.
+- Test merges in isolation against your current tip, including interactions. Retest when it changes.
+- For delegated fixes and conflicts, have the responsible child update from your branch, fix, verify and resubmit. Review again.
+- If the child is unavailable, preserve its work and brief a replacement on decisions and pending checks.
+- Merge accepted work locally. Verify the combined result after merges and fixes. Follow project push and PR rules.
+
+### Transfer orchestration
+
+- Suspend cleanup across the assignment. Archive or delete nothing. Give the successor the scratch path or checkpoint, open sessions, workspace inventory and next actions. On takeover, resume from that state.
+
+### Close each child
+
+- Reconcile the child's handoff, direct replies and deliverable. Resolve gaps or conflicts with the child. Never infer approval from status or ask users to repeat recoverable answers.
+- Report findings and recommendations. Resolve each finding, log it as a work item or explicitly defer it.
+- Confirm the work is accepted, integrated where applicable and verified. Keep the child open for pending work, reviews or decisions. If unsure, ask before closing.
+- Once ready to close, send the child the rules below and request cleanup. Verify its report independently. Take over immediately if the child cannot finish.
+- Archive promptly once cleanup is verified. If the session itself blocks removal, archive and retry immediately. Keep tracking anything blocked.
+
+### Workspace cleanup
+
+- Protect the main checkout, unrelated work and active sessions. Verify ownership of the registered path and local branch. Confirm the tip was integrated, checking actual changes for squash merges.
+- Require an idle, unlocked, clean worktree. Inspect untracked and ignored files. Preserve unique work and verify copies.
+- Delete only the closing assignment's scratch file. Remove its directory only if you created it and it's empty.
+- From outside the worktree, remove it and its integrated local branch without force. Verify the directory, registration, branch and notes are gone.
+
+### Finish
+
+- Preserve notes and workspaces through pauses. On cancellation, capture outstanding obligations before removing your notes.
+- When the user declares completion or you confirm the final PR merged, audit the inventory against `git worktree list` and local branches. Address missed or blocked cleanup deepest first, including nested and archived children.
+- The primary orchestrator cleans its integration workspace last. Report accepted work, verification, removals, open items and reasons for any leftovers.
