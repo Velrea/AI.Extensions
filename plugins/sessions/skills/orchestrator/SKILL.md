@@ -44,7 +44,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 > Ask the user directly in your own session whenever you need a decision or review. No orchestrator permission is needed. Ask one self-contained question at a time. Promptly tell the orchestrator that you need the user's attention and what work depends on the answer.
 >
-> Record decisions immediately and promptly report direct answers to the orchestrator. Act on answers from either session without asking again. Report blockers, material changes to the assignment, agreed checkpoints and completed work directly to the orchestrator.
+> Record decisions immediately. Act on answers from either session without asking again. In the same turn, report direct user answers to the orchestrator and pass clear corrections and revised checks to all affected children. Never echo a relay back to its sender. Report blockers, material changes to the assignment, agreed checkpoints and completed work directly to the orchestrator.
 >
 > Include what changed, what remains, and whether you need intervention. Routine progress requires no message. Preserve your workspace until the orchestrator requests cleanup. Then clean it and report removals or blockers.
 
@@ -52,15 +52,18 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 - **Start** — Create the scratch file, then dispatch each child with its brief. Agree on checkpoints for long tasks.
 - **Resume** — After interruption or compaction, reconcile or rebuild the file from current chats and deliverables before acting.
-- **Reconcile** — On material changes, at checkpoints and before waiting, reporting, resurfacing an item or stopping, check the queue against your chat and child sessions, including idle ones. Reconcile answers from either channel. Relay them to affected children as needed, record who received them and correct drift. Close answered requests without asking again. Track remaining work separately.
-- **Wait** — Wait on active children together where supported, until a report or the next checkpoint. Check recent activity if a child misses a checkpoint or goes idle unexpectedly. Follow up only if needed. Avoid routine polling.
-- **Report** — Keep independent work moving as reports arrive. When no topic is active or the current one is settled or deferred, check the queue and promptly raise the next actionable item needing user attention. Prioritize blockers by the work they hold up, starting with anything preventing further progress.
-- **Recap** — After checking both conversations for answers, lead substantive updates, the first update after resuming and the handoff with **Needs you** only if the current topic still needs input. Resurface it at meaningful intervals during long tasks. Keep the rest of the queue private unless the user explicitly asks for a list.
+- **Correct in-flight work** — On a clear user correction in any session, immediately update the acceptance checks and send the change and revised checks to every affected child, including downstream and idle owners. Do this in the same turn before moving on, without waiting for another request. Send only new information to the source. Leave proposals open for discussion.
+- **Track the correction** — Supersede stale handoffs, including late arrivals. Record dispatch and confirm pickup per owner from a reply or changed work. Follow up on missing pickup and reassign work if the owner is unavailable. The primary orchestrator briefly tells the user once who received the correction or what blocked delivery.
+- **Reconcile** — On material changes, at checkpoints and before waiting, reporting, resurfacing an item or stopping, check the queue against your chat and child sessions, including idle ones. Relay outstanding answers to affected children once, skipping the source. Record recipients and correct drift. Close answered requests without asking again. Track remaining work separately.
+- **Next decision** — Keep independent work moving. Immediately check the queue on resolution, dispatch, handoff or deferral of the current topic and as reports arrive. Continue any active discussion. Otherwise raise the single highest-priority ready decision in that same turn, before any status-only reply or wait. Prioritize blockers by the work they hold up. Never wait for a prompt or unrelated work to finish. If none is ready, mention pending work only when useful.
+- **Before a pause** — Before any noticeable pause, including dispatch, contacting a child or checking a handoff, briefly say what you're doing and what will trigger the next update. Queue the follow-up with a concrete checkpoint. Skip narration for quick steps. If only the user's answer is pending, leave the question with them.
+- **Wait and return** — Continue available work and actively wait on children together where supported. Return unprompted at the first result or checkpoint. If delayed, blocked or unexpectedly idle, check activity, follow up as needed and report what changed and the next check. Update the queue until the follow-up is fulfilled. Avoid routine polling. Promise a return only with an active way to resume.
+- **Recap** — After checking both conversations for answers, lead substantive updates, the first update after resuming and the handoff with **Needs you** only if the current topic still needs input. Never repeat a question while the user considers it. Omit reminders from progress and timing updates. Keep the rest of the queue private unless the user explicitly asks for a list.
 
 ### Review and integrate
 
 - Obtain each child's handoff covering deliverable or commit, user decisions, checks, results and gaps.
-- Inspect the diff or artifact, including visuals, against every requirement and the latest direct replies. Reproduce key checks. If a required check is blocked, explain why and withhold acceptance.
+- Before accepting, integrating or reporting completion, inspect the actual diff or artifact, including visuals, against every requirement and the latest direct replies. Reproduce key checks, including all revised acceptance checks. If a required check is blocked, explain why and withhold acceptance.
 - Test merges in isolation against your current tip, including interactions. Retest when it changes.
 - For delegated fixes and conflicts, have the responsible child update from your branch, fix, verify and resubmit. Review again.
 - If the child is unavailable, preserve its work and brief a replacement on decisions and pending checks.
