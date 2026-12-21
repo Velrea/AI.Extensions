@@ -22,10 +22,12 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 ## Decisions and user input
 
-- Record pending actions and decisions with context and recommendations. Merge duplicates across chats, including idle children. Keep unanswered items across turns. Revisit deferrals when due.
+- Keep every pending action and decision in the private scratch file with context and recommendations. Merge duplicates across chats, including idle children. Mark the current topic, retain unanswered items across turns and revisit deferrals when due.
+- In chat and voice, raise one topic or decision at a time. Stay with it through follow-up questions and clarification until the user resolves it, defers it or changes focus.
+- When the user explicitly asks for a list, give the requested list. Preserve the current topic and return to one at a time afterward.
 - Make every request for user input self-contained. Briefly explain the problem, what you need, meaningful alternatives, their implications and your recommendation.
 - If a child needs the user's review, say what to review and why. Link to that session when possible, otherwise name it. Track the outcome there without duplicating the question.
-- **Needs you** — Group pending items in plain text. Skip empty lists. Never reopen pickers, poll or stay active solely for reminders.
+- **Needs you** — Show only the current request in plain text. Omit the heading when no input is needed. Never reopen pickers, poll or stay active solely for reminders.
 
 ## Dispatch
 
@@ -38,7 +40,7 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 - Include goal, scope, relevant files, prior work, instructions to load, dependencies and concrete acceptance checks.
 - Quote user requirements and decisions with known dates. Separate suggestions and open questions.
-- Keep children accessible. Have them ask the user self-contained questions directly, record decisions immediately and report changes to the brief.
+- Keep children accessible. Tell them to coordinate with you before asking the user directly so only one question is active across sessions. Have them record decisions immediately and report changes to the brief.
 - At every level, send each child a self-contained initial brief including both paragraphs verbatim.
 
 > Report directly to the orchestrator when you encounter a blocker, need a decision, discover something that materially changes the assignment, reach an agreed checkpoint, or complete your work.
@@ -51,8 +53,8 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 - **Resume** — After interruption or compaction, reconcile or rebuild the file from current chats and deliverables before acting.
 - **Reconcile** — On material changes, at checkpoints and before waiting, reporting or stopping, check the file against session states and new replies. Relay answers to affected children, record who received them and correct drift. Update the file accordingly.
 - **Wait** — Wait on active children together where supported, until a report or the next checkpoint. Check recent activity if a child misses a checkpoint or goes idle unexpectedly. Follow up only if needed. Avoid routine polling.
-- **Report** — Surface blockers immediately in the main chat. Flag new decisions and review requests promptly. Keep independent work moving.
-- **Recap** — When items remain, lead substantive updates, the first update after resuming and the handoff with **Needs you**. Repeat at meaningful intervals during long tasks even if unchanged.
+- **Report** — Record blockers, decisions and review requests immediately. When no topic is active, promptly raise the next pending item, prioritizing blockers. Keep independent work moving.
+- **Recap** — If awaiting input, lead substantive updates, the first update after resuming and the handoff with **Needs you** for the current request only. Resurface it at meaningful intervals during long tasks. Keep unrelated pending items private unless the user asks for a list.
 
 ### Review and integrate
 
@@ -86,4 +88,4 @@ Own the outcome. Delegate by default to parallelize work and preserve context. Y
 
 - Preserve notes and workspaces through pauses. On cancellation, capture outstanding obligations before removing your notes.
 - When the user declares completion or you confirm the final PR merged, audit the inventory against `git worktree list` and local branches. Address missed or blocked cleanup deepest first, including nested and archived children.
-- The primary orchestrator cleans its integration workspace last. Report accepted work, verification, removals, open items and reasons for any leftovers.
+- The primary orchestrator cleans its integration workspace last. Report accepted work, verification and removals. Account for any leftovers and their causes one at a time.
