@@ -2,10 +2,11 @@
 
 import hashlib
 import json
-import shlex
 import math
 import os
 from pathlib import Path
+import re
+import shlex
 import sqlite3
 import sys
 import time
@@ -16,7 +17,15 @@ TTL = 300
 LIMIT = 2
 HELD = {"paused", "stopped", "interrupted"}
 PENDING = {"asked", "awaiting_user"}
+REPORTS = {"verified", "report"}
+OUTSTANDING = REPORTS | {"held_report"}
+MODES = {"idle", "speaking", "discussing", "awaiting_user", "inactive"}
+TOPIC = re.compile(r"[a-zA-Z0-9_-]{1,64}")
 REASONS = {
+    "report": "Reconcile the full queue and check what the user already heard. At a safe opening "
+              "give one overdue material update on the current topic only. Combine related evidence, "
+              "distinguish local work, publication and cleanup, then record actual delivery. "
+              "Skip repeats and stay quiet during speech, clarification or a hold.",
     "ready": "Reconcile the private queue and latest user instructions. At a topic boundary, "
              "surface only the highest priority unsurfaced decision before waiting.",
     "result": "Reconcile the private queue. If still active, inspect the early worker result "
@@ -42,20 +51,33 @@ def normalized(value):
     return " ".join(value.casefold().split())
 
 
+def scoped(token):
+    value, sep, topic = token.partition(":")
+    if sep:
+        require(TOPIC.fullmatch(topic))
+    return value, topic or None
+
+
 def validate(snapshot):
     require(set(snapshot) == {"generation", "mode", "items"})
     require(type(snapshot["generation"]) is int and snapshot["generation"] >= 0)
-    require(snapshot["mode"] in {"idle", "speaking", "discussing", "awaiting_user", "inactive"})
+    require(scoped(snapshot["mode"])[0] in MODES)
     require(isinstance(snapshot["items"], list))
     seen = set()
     for item in snapshot["items"]:
         fields = {"id", "revision", "state", "priority"}
         state = item["state"]
-        require(state in PENDING | {"ready", "result", "working", "done", "parked", "answered"})
+        require(state in PENDING | OUTSTANDING | {"ready", "result", "working", "done",
+                                                  "parked", "answered", "delivered"})
+        if "topic" in item:
+            fields.add("topic")
+            require(TOPIC.fullmatch(item["topic"]))
+        if state in OUTSTANDING | {"delivered"}:
+            require("topic" in item)
         if state == "ready":
             fields.add("question")
             require(nonempty(item["question"]))
-        if state == "working":
+        if state in REPORTS | {"working"}:
             fields.add("due")
             require(type(item["due"]) in (float, int) and math.isfinite(item["due"])
                     and item["due"] > 0)
@@ -67,11 +89,40 @@ def validate(snapshot):
 
 
 def check_pending(previous, items):
-    # A worker update must never silently discard the active question.
-    states = {(item["id"], item["revision"]): item["state"] for item in items}
+    # A worker update cannot erase another topic's question or undelivered outcome.
+    by_id = {item["id"]: item for item in items}
     for item in previous:
+        if item["state"] not in PENDING | OUTSTANDING:
+            continue
+        new = by_id[item["id"]]
+        if "topic" in item:
+            require(new.get("topic") == item["topic"])
         if item["state"] in PENDING:
-            require(states.get((item["id"], item["revision"])) in PENDING | {"answered", "parked"})
+            require(new["revision"] == item["revision"])
+            require(new["state"] in PENDING | {"answered", "parked"})
+        else:
+            require(new["revision"] >= item["revision"])
+            require(new["state"] in OUTSTANDING | {"delivered"})
+
+
+def record_deliveries(db, items):
+    # Lazy creation also upgrades existing queues without losing their holds or retry counts.
+    db.execute("CREATE TABLE IF NOT EXISTS delivered(id TEXT PRIMARY KEY, revision INTEGER)")
+    sent = False
+    for item in items:
+        if item["state"] not in OUTSTANDING | {"delivered"}:
+            continue
+        key, revision = item["id"], item["revision"]
+        previous = db.execute("SELECT revision FROM delivered WHERE id=?", (key,)).fetchone()
+        if item["state"] == "delivered":
+            if not previous or previous[0] < revision:
+                db.execute("INSERT OR REPLACE INTO delivered VALUES (?, ?)", (key, revision))
+                sent = True
+        else:
+            require(not previous or previous[0] < revision)
+    if sent:
+        # A report already took this turn's opening. Do not append another item.
+        db.execute("UPDATE queue SET continued=turn")
 
 
 def record_questions(db, items):
@@ -82,21 +133,31 @@ def record_questions(db, items):
                        (item["id"], item["revision"]))
 
 
-def choose(db, items, now):
+def choose(db, items, now, focus):
     # The position is a hint only. No worker or transcript text enters the prompt.
     candidates = []
     for pos, item in enumerate(items, 1):
         state = item["state"]
-        if state in PENDING:
+        topic = item.get("topic")
+        # Without both labels we cannot safely separate an outstanding question.
+        if state in PENDING and (not focus or not topic or topic == focus):
             return None
+        if topic != focus:
+            continue
         if state == "ready" and db.execute(
                 "SELECT 1 FROM surfaced WHERE id=? AND revision=?",
                 (item["id"], item["revision"])).fetchone():
+            if focus:
+                continue
             return None
+        if state in REPORTS:
+            if item["due"] > now:
+                continue
+            state = "report"
         if state == "working" and item["due"] <= now:
             state = "due"
         if state in REASONS:
-            rank = ("ready", "result", "due", "working").index(state)
+            rank = ("report", "ready", "result", "due", "working").index(state)
             candidates.append((rank, item["priority"], item["id"], pos, state, item))
     if candidates:
         return min(candidates)[3:]
@@ -117,7 +178,8 @@ def handle(db, row, event):
         db.execute("UPDATE queue SET turn=?, mode=?, generation=generation+1", (turn, mode))
         return {}
     now = time.time()
-    if (name != "Stop" or turn != row["turn"] or row["mode"] != "idle"
+    mode, focus = scoped(row["mode"])
+    if (name != "Stop" or turn != row["turn"] or mode != "idle"
             or not 0 <= now - row["updated"] < TTL):
         return {}
     items = json.loads(row["items"])
@@ -136,7 +198,7 @@ def handle(db, row, event):
                 return {}
     if event["stop_hook_active"] is not False or row["continued"] == turn:
         return {}
-    choice = choose(db, items, now)
+    choice = choose(db, items, now, focus)
     if not choice:
         return {}
     pos, action, item = choice
@@ -173,10 +235,13 @@ def snapshot(args):
     items = []
     while fields:
         state, key, revision, priority, *fields = fields
+        state, topic = scoped(state)
         item = dict(state=state, id=key, revision=int(revision), priority=int(priority))
+        if topic:
+            item["topic"] = topic
         if state == "ready":
             item["question"] = fields.pop(0)
-        elif state == "working":
+        elif state in REPORTS | {"working"}:
             item["due"] = int(fields.pop(0))
         items.append(item)
     data = dict(generation=int(generation), mode=mode, items=items)
@@ -226,7 +291,8 @@ def update(db, row, args):
     generation = row["generation"]
     require(type(generation) is int and generation >= 0)
     if command == "show":
-        require(not fields and mode in HELD | {"idle", "speaking", "discussing", "awaiting_user", "inactive"})
+        mode, _ = scoped(mode)
+        require(not fields and mode in HELD | MODES)
         return context(f"Sessions queue generation {generation}, mode {mode}.")
     if command in ("pause", "stop"):
         require(not fields)
@@ -237,6 +303,7 @@ def update(db, row, args):
         data = snapshot(fields)
         require(data["generation"] == generation)
         check_pending(json.loads(row["items"]), data["items"])
+        record_deliveries(db, data["items"])
         record_questions(db, data["items"])
         db.execute("UPDATE queue SET mode=?, updated=?, items=?, generation=generation+1",
                    (data["mode"], time.time(), json.dumps(data["items"])))

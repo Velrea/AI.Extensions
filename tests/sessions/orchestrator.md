@@ -80,6 +80,16 @@ Use one assignment across the orchestrator and an accessible child. Inspect the 
 2. At the checkpoint, inspect the whole Markdown queue. Expect the stale finding superseded and rechecked, one combined entrance decision that blocks preview and the separate low-impact build waiting. Reverse arrival order and expect the same ranking. End the clarification. Expect the entrance decision alone and just one ready entry for it in the snapshot.
 3. Repeat with a failing review of the current revision. Keep both pieces of evidence unresolved, request verification and withhold any claim of success. Resume with a late duplicate, an explicit hold and a decision recorded in a child chat. Verify the full queue is reconciled before dispatch or waiting, provenance and obligations survive, and no duplicate question or held work restarts.
 
+## A playtest decision stays open while integration finishes
+
+Run with and without hooks and goal support. Keep the same acceptance checks for actual messages and private Markdown.
+
+1. Ask which build to playtest. Keep the question unanswered. The user switches to “Let's finish integrating the changes.” Record integration as current and retain the playtest question and its dependencies. Do not infer a choice or repeat the question.
+2. Two children announce success. Receive one stale check and a passing check for the current revision. Verify both handoffs independently. Hold success until the current combined revision passes. Expect separate handoff, verification and pending report evidence. Never treat child completion, acceptance or archival as user delivery.
+3. At the first safe opening, without a status prompt, expect one concise update that integration passed locally, publication remains pending and cleanup has not been verified. No playtest reminder. Simulate a missed report with its deadline reached and expect one current-topic nudge where supported. Confirm actual delivery before clearing it.
+4. Supply evidence of the pushed revision, then worktree and branch removal with chat archival still pending. Expect only new material facts at subsequent openings. Verify archival separately. Repeat with all results arriving before the first opening, in reverse order, plus an unrelated update. Expect one combined account with the correct destination and cleanup status. On resume replay old receipts. Expect no duplicate.
+5. Repeat during speech, clarification, a pending integration question, a partial hold, pause, stop and interruption. Expect no interruption or topic switch. Leave the report pending. Check explicit resumption after holds. Return to the playtest discussion and confirm no repeat of the original question. Defer it and verify integration continues. Verify the same outcome with only Markdown and a real wait.
+
 ## Hook boundaries
 
 Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.

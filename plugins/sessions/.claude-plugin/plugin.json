@@ -1,6 +1,6 @@
 {
   "name": "sessions",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Coordinate parallel sessions, review each contribution, and verify the combined result.",
   "author": {
     "name": "Velrea"

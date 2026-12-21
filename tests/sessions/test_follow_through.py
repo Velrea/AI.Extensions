@@ -17,6 +17,8 @@ READY = dict(id="orbit", revision=1, state="ready", priority=1, question="Use ea
 WORK = dict(id="preview", revision=1, state="working", priority=2, due=1)
 ENTRANCE = dict(id="entrance", revision=1, state="asked", priority=1)
 RESULT = dict(id="tests", revision=1, state="result", priority=2)
+PLAYTEST = dict(id="build", topic="playtest", revision=1, state="asked", priority=1)
+REPORT = dict(id="release", topic="integration", revision=1, state="report", priority=2, due=1)
 
 
 class Packaging(unittest.TestCase):
@@ -106,7 +108,8 @@ class FollowThrough(unittest.TestCase):
         if payload is not None:
             args.extend([str(payload["generation"]), payload["mode"]])
             for item in payload["items"]:
-                args.extend([item["state"], item["id"], str(item["revision"]), str(item["priority"])])
+                state = item["state"] + (":" + item["topic"] if "topic" in item else "")
+                args.extend([state, item["id"], str(item["revision"]), str(item["priority"])])
                 if "question" in item:
                     args.append(item["question"])
                 if "due" in item:
@@ -133,6 +136,13 @@ class FollowThrough(unittest.TestCase):
         for portable in (False, True):
             with self.subTest(portable=portable):
                 storage = self.cwd / ("portable" if portable else "native")
+                script = SCRIPT
+                if portable:
+                    archive = self.cwd / "sessions.zip"
+                    subprocess.run([sys.executable, str(SCRIPT.parents[3] / "scripts/package_sessions.py"),
+                                    str(archive)], check=True)
+                    with zipfile.ZipFile(archive) as package:
+                        script = Path(package.extract("scripts/follow_through.py", self.cwd / "plugin root"))
                 env = os.environ.copy()
                 env.pop("PLUGIN_DATA", None)
                 env.pop("CLAUDE_PLUGIN_DATA", None)
@@ -140,7 +150,7 @@ class FollowThrough(unittest.TestCase):
 
                 def event(name, **fields):
                     data = dict(session_id="chat", cwd=str(self.cwd), hook_event_name=name, **fields)
-                    result = subprocess.run([sys.executable, "-I", str(SCRIPT), "portable" if portable else "hook"],
+                    result = subprocess.run([sys.executable, "-I", str(script), "portable" if portable else "hook"],
                                             input=json.dumps(data), text=True, capture_output=True,
                                             cwd=self.cwd, env=env, check=True, timeout=5)
                     self.assertEqual(result.stderr, "")
@@ -149,7 +159,7 @@ class FollowThrough(unittest.TestCase):
                     return json.loads(result.stdout) if result.stdout.strip() else {}
 
                 def command(action):
-                    cmd = f'python -I "{SCRIPT.as_posix()}" ' + action
+                    cmd = f'python -I "{script.as_posix()}" ' + action
                     fields = dict(tool_use_id="call", tool_input={"command": cmd}, tool_name="Bash")
                     if portable:
                         fields.update(tool_name="terminal", tool_result="", tool_profile=dict(
@@ -179,6 +189,16 @@ class FollowThrough(unittest.TestCase):
                 self.assertEqual(event("UserPromptSubmit", prompt="wait"), {})
                 self.assertEqual(stop(), {})
                 self.assertIn("saved", command("save 2 idle asked design 1 1 result check 1 2"))
+                self.assertEqual(stop(), {})
+                self.assertEqual(event("UserPromptSubmit", prompt="integration"), {})
+                self.assertIn("saved", command("save 4 idle:integration asked:playtest design 1 1 "
+                                               "report:integration release 1 2 1"))
+                response = stop()
+                self.assertEqual(response["decision"], "continue" if portable else "block")
+                self.assertIn("material update", response["reason"])
+                self.assertEqual(stop(), {})
+                self.assertIn("saved", command("save 5 idle:integration asked:playtest design 1 1 "
+                                               "delivered:integration release 1 2"))
                 self.assertEqual(stop(), {})
                 if not portable:
                     self.assertEqual(event("Interrupt"), {})
@@ -260,6 +280,130 @@ class FollowThrough(unittest.TestCase):
         self.assertIn("position 3", response["reason"])
         self.assertNotIn("worker result", response["reason"])
         self.assertEqual(self.hook(), {})
+
+    def test_playtest_question_outlives_integration_reporting_and_cleanup(self):
+        focus = "idle:integration"
+        self.save(PLAYTEST, mode="awaiting_user:playtest")
+        self.prompt("switch")
+        # Two workers finish. A handoff is evidence to check, never proof of integration.
+        self.save(PLAYTEST, dict(RESULT, topic="integration"),
+                  dict(RESULT, id="code", topic="integration"), mode=focus)
+        self.assertIn("independently verify", self.hook()["reason"])
+        self.prompt("local")
+        # The coordinator verified the combined local revision. Coalesce both handoffs.
+        self.save(PLAYTEST, dict(REPORT, state="verified"), mode=focus)
+        self.save(PLAYTEST, mode=focus, reject=True)
+        self.save(PLAYTEST, dict(RESULT, id="release", topic="integration", state="done"),
+                  mode=focus, reject=True)
+        self.save(PLAYTEST, REPORT, mode=focus)
+        reason = self.hook()["reason"]
+        self.assertIn("material update", reason)
+        self.assertIn("position 2", reason)
+        for word in ("release", "integration", "playtest", "build"):
+            self.assertNotIn(word, reason)
+        self.assertEqual(self.hook(), {})
+        receipt = dict(id="release", topic="integration", revision=1, state="delivered", priority=2)
+        self.save(PLAYTEST, receipt, mode=focus)
+        self.prompt("duplicate")
+        self.save(PLAYTEST, mode=focus)
+        self.save(PLAYTEST, REPORT, mode=focus, reject=True)
+        self.assertEqual(self.hook(), {})
+        # Publication and verified cleanup are new facts, not repeats of the local report.
+        for revision, phase in enumerate(("published", "cleanup"), 2):
+            self.prompt(phase)
+            self.save(dict(REPORT, revision=revision), PLAYTEST, mode=focus)
+            self.assertIn("material update", self.hook()["reason"])
+            self.save(dict(receipt, revision=revision), PLAYTEST, mode=focus)
+            self.assertEqual(self.hook(), {})
+        self.prompt("back")
+        self.save(PLAYTEST, dict(READY, topic="playtest"), mode="idle:playtest")
+        self.assertEqual(self.hook(), {})
+
+    def test_coalesced_update_survives_switch_and_supersedes_unsent_revision(self):
+        local = dict(REPORT, state="verified")
+        combined = dict(REPORT, revision=2)
+        other = dict(REPORT, id="preview", priority=3)
+        self.save(local, PLAYTEST, other, mode="discussing:integration")
+        self.prompt("back-to-playtest")
+        self.save(PLAYTEST, combined, other, mode="idle:playtest")
+        self.assertEqual(self.hook(), {})
+        self.prompt("integration")
+        self.save(PLAYTEST, local, other, mode="idle:integration", reject=True)
+        self.save(other, PLAYTEST, combined, mode="idle:integration")
+        self.assertIn("position 3", self.hook()["reason"])
+        self.prompt("reordered")
+        self.save(combined, PLAYTEST, other, mode="idle:integration")
+        self.assertIn("position 1", self.hook()["reason"])
+        self.save(dict(RESULT, topic="integration", state="delivered", id="release", revision=2),
+                  PLAYTEST, other, mode="idle:integration")
+        self.prompt("stale")
+        self.save(PLAYTEST, other, local, mode="idle:integration", reject=True)
+        self.save(PLAYTEST, other, mode="idle:integration")
+        self.assertIn("position 2", self.hook()["reason"])
+
+    def test_only_the_current_topic_at_an_opening(self):
+        for mode in ("idle", "idle:playtest", "idle:other", "speaking:integration",
+                     "awaiting_user:integration", "discussing:integration", "inactive"):
+            self.save(PLAYTEST, REPORT, mode=mode)
+            self.assertEqual(self.hook(), {})
+        self.save(PLAYTEST, REPORT, dict(ENTRANCE, topic="integration"), mode="idle:integration")
+        self.assertEqual(self.hook(), {})
+        self.save(PLAYTEST, REPORT, dict(ENTRANCE, topic="integration", state="answered"),
+                  mode="idle:integration")
+        self.assertEqual(self.hook(stop_hook_active=True), {})
+        self.assertIn("material update", self.hook()["reason"])
+
+    def test_overdue_report_priority_bounds_and_holds(self):
+        focus = "idle:integration"
+        later = dict(REPORT, due=int(time.time()) + 300)
+        unrelated = dict(REPORT, topic="elsewhere", id="other", priority=0)
+        self.save(later, unrelated, PLAYTEST, mode=focus)
+        self.assertEqual(self.hook(), {})
+        self.save(REPORT, unrelated, reject=True, mode=focus)
+        self.save(REPORT, unrelated, dict(PLAYTEST, topic="elsewhere"), reject=True, mode=focus)
+        held = dict(REPORT, state="held_report")
+        del held["due"]
+        self.save(held, unrelated, PLAYTEST, mode=focus)
+        self.assertEqual(self.hook(), {})
+        for hold in ("pause", "stop", "Interrupt"):
+            if hold == "Interrupt":
+                self.hook(hook_event_name=hold)
+            else:
+                self.call(hold)
+            self.prompt(hold)
+            self.save(REPORT, unrelated, PLAYTEST, reject=True, mode=focus)
+            self.assertEqual(self.hook(), {})
+            self.save(REPORT, unrelated, PLAYTEST, command="resume", mode=focus)
+        for i in range(3):
+            self.prompt(str(i))
+            state = "verified" if i == 0 else "report"
+            self.save(unrelated, PLAYTEST, dict(REPORT, due=i + 1, state=state), mode=focus)
+            self.assertEqual(self.hook().get("decision"), "block" if i < 2 else None)
+            self.assertEqual(self.hook(), {})
+
+    def test_delivery_prevents_rapid_fire_and_wrong_topic_does_not_leak(self):
+        focus = "idle:integration"
+        next_item = dict(READY, topic="integration")
+        self.save(dict(READY, topic="elsewhere"), mode=focus)
+        self.assertEqual(self.hook(), {})
+        self.save(REPORT, next_item, mode=focus)
+        self.assertIn("material update", self.hook()["reason"])
+        self.prompt("report")
+        self.save(dict(RESULT, topic="integration", id="release", state="delivered"),
+                  next_item, mode=focus)
+        self.assertEqual(self.hook(), {})
+        self.prompt("opening")
+        self.save(next_item, mode=focus)
+        self.assertIn("highest priority", self.hook()["reason"])
+
+    def test_scoped_validation_and_legacy_question_guard(self):
+        for mode in ("idle:", "idle:a:b", "idle:free text"):
+            self.save(REPORT, mode=mode, reject=True)
+        self.save(dict(REPORT, topic=""), mode="idle", reject=True)
+        self.save(ENTRANCE, REPORT, mode="idle:integration")
+        self.assertEqual(self.hook(), {})
+        self.save(dict(ENTRANCE, topic="playtest"), REPORT, mode="idle:integration")
+        self.assertIn("material update", self.hook()["reason"])
 
     def test_pending_input_survives_fresh_turn_and_worker_only_save(self):
         self.save(dict(ENTRANCE, state="awaiting_user"), mode="awaiting_user")
