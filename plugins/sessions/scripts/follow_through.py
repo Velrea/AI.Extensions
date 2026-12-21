@@ -1,6 +1,8 @@
-"""Private Codex queue snapshot and opt-in hook. Python 3.10+, standard library."""
+"""Sessions queue command and bundled Codex hooks. Python 3.10+, standard library."""
 
+import hashlib
 import json
+import shlex
 import math
 import os
 from pathlib import Path
@@ -14,7 +16,7 @@ LIMIT = 2
 HELD = {"paused", "stopped", "interrupted"}
 PENDING = {"asked", "awaiting_user"}
 REASONS = {
-    "ready": "Reconcile the private queue and latest user instructions. Only at a topic boundary, "
+    "ready": "Reconcile the private queue and latest user instructions. At a topic boundary, "
              "surface only the highest priority unsurfaced decision before waiting.",
     "result": "Reconcile the private queue. If still active, inspect the early worker result "
               "and independently verify the handoff. Queue unrelated updates silently.",
@@ -94,9 +96,9 @@ def choose(db, items, now):
             state = "due"
         if state in REASONS:
             rank = ("ready", "result", "due", "working").index(state)
-            candidates.append((rank, item["priority"], pos, state, item))
+            candidates.append((rank, item["priority"], item["id"], pos, state, item))
     if candidates:
-        return min(candidates)[2:]
+        return min(candidates)[3:]
 
 
 def handle(db, row, event):
@@ -149,7 +151,7 @@ def handle(db, row, event):
     return {"decision": "block", "reason": REASONS[action] + f" Recheck queue position {pos}."}
 
 
-def initialize(path, session):
+def initialize(path, session, cwd, turn):
     require(nonempty(session))
     # Never replace an existing binding. The containing directory must also be private.
     os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
@@ -161,50 +163,126 @@ def initialize(path, session):
             CREATE TABLE attempts(id TEXT, revision INTEGER, action TEXT, n INTEGER,
                                   PRIMARY KEY(id, revision, action));
         """)
-        db.execute("INSERT INTO queue VALUES (?, ?, NULL, NULL, 0, 'inactive', 0, '[]')",
-                   (session, os.getcwd()))
+        db.execute("INSERT INTO queue VALUES (?, ?, ?, NULL, 0, 'inactive', 0, '[]')",
+                   (session, cwd, turn))
 
 
-def run(command, path):
-    session = os.getenv("CODEX_THREAD_ID")
-    if command == "init":
-        initialize(path, session)
-        return {}
-    if command == "hook" and not path.is_file():
-        return {}
-    data = json.loads(sys.stdin.buffer.read().decode("utf-8-sig")) if command in (
-        "hook", "save", "resume") else None
-    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
-        db.row_factory = sqlite3.Row
-        db.execute("BEGIN IMMEDIATE")
-        row, = db.execute("SELECT * FROM queue")
-        if command == "hook":
-            return handle(db, row, data)
-        require(session == row["session"] and os.getcwd() == row["cwd"])
-        if command == "show":
-            return dict(generation=row["generation"], mode=row["mode"], items=json.loads(row["items"]))
-        if command in ("pause", "stop"):
-            mode = "stopped" if command == "stop" or row["mode"] == "stopped" else "paused"
-            db.execute("UPDATE queue SET mode=?, generation=generation+1", (mode,))
-            return {}
-        require(command in ("save", "resume") and row["turn"])
-        require((row["mode"] in HELD) == (command == "resume"))
-        validate(data)
-        require(data["generation"] == row["generation"])
+def snapshot(args):
+    generation, mode, *fields = args
+    items = []
+    while fields:
+        state, key, revision, priority, *fields = fields
+        item = dict(state=state, id=key, revision=int(revision), priority=int(priority))
+        if state == "ready":
+            item["question"] = fields.pop(0)
+        elif state == "working":
+            item["due"] = int(fields.pop(0))
+        items.append(item)
+    data = dict(generation=int(generation), mode=mode, items=items)
+    validate(data)
+    return data
+
+
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def receipt(session, cwd, args):
+    # The sandboxed command writes no files. Confirm the exact arguments and chat
+    # seen by the child process without copying queue contents into its output.
+    require(nonempty(session))
+    return "sessions-queue-v1:" + digest(session, os.path.normcase(cwd), args)
+
+
+def invocation(event):
+    if event["tool_name"] != "Bash":
+        return None
+    cmd = event["tool_input"]["command"]
+    if "follow_through.py" not in cmd or not isinstance(event.get("tool_response"), str):
+        return None
+    interpreter, isolated, script, *args = shlex.split(cmd)
+    if (interpreter not in ("python", "python3") or isolated != "-I" or not args
+            or not Path(script).is_absolute() or Path(script) != Path(__file__).resolve()
+            or event["tool_response"].strip() != receipt(event["session_id"], event["cwd"], args)):
+        return None
+    return args
+
+
+def context(text):
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+
+
+def update(db, row, args):
+    command, *fields = args
+    mode = row["mode"]
+    generation = row["generation"]
+    require(type(generation) is int and generation >= 0)
+    if command == "show":
+        require(not fields and mode in HELD | {"idle", "speaking", "discussing", "awaiting_user", "inactive"})
+        return context(f"Sessions queue generation {generation}, mode {mode}.")
+    if command in ("pause", "stop"):
+        require(not fields)
+        mode = "stopped" if command == "stop" or mode == "stopped" else "paused"
+        db.execute("UPDATE queue SET mode=?, generation=generation+1", (mode,))
+    else:
+        require(command in ("save", "resume") and (mode in HELD) == (command == "resume"))
+        data = snapshot(fields)
+        require(data["generation"] == generation)
         check_pending(json.loads(row["items"]), data["items"])
         record_questions(db, data["items"])
         db.execute("UPDATE queue SET mode=?, updated=?, items=?, generation=generation+1",
                    (data["mode"], time.time(), json.dumps(data["items"])))
-        return {"generation": data["generation"] + 1}
+    return context(f"Sessions queue saved at generation {generation + 1}.")
+
+
+def hook(event):
+    if event.get("agent_id"):
+        return {}
+    session, cwd, turn = event["session_id"], event["cwd"], event["turn_id"]
+    require(nonempty(session) and nonempty(cwd) and nonempty(turn))
+    args = None
+    if event["hook_event_name"] == "PostToolUse":
+        args = invocation(event)
+        if not args:
+            return {}
+    directory = Path(os.environ["PLUGIN_DATA"])
+    require(directory.is_absolute())
+    path = directory / (digest(session, cwd) + ".db")
+    if not path.is_file():
+        # The skill first runs show during the turn, after UserPromptSubmit.
+        # Never allocate a queue merely because a plugin is installed.
+        if args != ["show"]:
+            return {}
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        initialize(path, session, cwd, turn)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN IMMEDIATE")
+        row, = db.execute("SELECT * FROM queue")
+        if args is None:
+            return handle(db, row, event)
+        require(session == row["session"] and cwd == row["cwd"] and turn == row["turn"])
+        try:
+            return update(db, row, args)
+        except (ValueError, KeyError, TypeError, IndexError, OverflowError):
+            db.rollback()
+            return context("Sessions queue unchanged. Run show and reconcile before retrying.")
 
 
 if __name__ == "__main__":
     try:
-        _, command, filename = sys.argv
-        print(json.dumps(run(command, Path(filename).absolute())))
-    except (ValueError, TypeError, AttributeError, KeyError, OSError, sqlite3.Error,
+        if sys.argv[1:] == ["hook"]:
+            print(json.dumps(hook(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))))
+        else:
+            command, *fields = sys.argv[1:]
+            if command in ("save", "resume"):
+                snapshot(fields)
+            else:
+                require(command in ("show", "stop", "pause") and not fields)
+            print(receipt(os.getenv("CODEX_THREAD_ID"), os.getcwd(), sys.argv[1:]))
+    except (ValueError, TypeError, AttributeError, KeyError, IndexError, OSError, sqlite3.Error,
             OverflowError, RecursionError):
         if sys.argv[1:2] == ["hook"]:
             print("{}")
         else:
-            sys.exit("Queue unavailable, held, stale or invalid. Reconcile before retrying.")
+            sys.exit("Invalid sessions queue command or missing chat identity.")

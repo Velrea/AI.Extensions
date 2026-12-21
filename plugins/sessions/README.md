@@ -26,4 +26,4 @@ In a new session, ask
 
 You can also invoke `$sessions:orchestrator` in Codex or `/sessions:orchestrator` in Claude Code. The skill uses the session controls your client provides. Features such as renaming and archiving depend on the client.
 
-Codex users can also [try an optional follow-through hook](../../docs/sessions.md) in isolation. It is off by default.
+The Codex plugin includes [follow-through hooks](../../docs/sessions.md) for missed decisions and checkpoints. Install Python 3.10 or newer on PATH (`python` on Windows, `python3` elsewhere). Review the four bundled commands in **Review hooks** or `/hooks` and trust them if satisfied. The orchestrator manages its own queue.

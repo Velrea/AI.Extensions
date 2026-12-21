@@ -1,10 +1,15 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "sessions",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Coordinate parallel sessions, review each contribution, and verify the combined result.",
   "author": {
     "name": "Velrea"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./codex-hooks.json"
+    }
+  }
 }

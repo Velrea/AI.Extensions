@@ -1,0 +1,53 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${PLUGIN_ROOT}/scripts/follow_through.py\" hook",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/follow_through.py\" hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${PLUGIN_ROOT}/scripts/follow_through.py\" hook",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/follow_through.py\" hook",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${PLUGIN_ROOT}/scripts/follow_through.py\" hook",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/follow_through.py\" hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${PLUGIN_ROOT}/scripts/follow_through.py\" hook",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/follow_through.py\" hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
