@@ -11,16 +11,13 @@ SCHEMA = "https://agent-plugins.org/schemas/1.1.0/"
 
 def package(output):
     manifest = json.loads((SOURCE / "plugin.json").read_text(encoding="utf-8"))
-    manifest.pop("extensions", None)
     manifest["$schema"] = SCHEMA + "plugin.schema.json"
-    handler = {"command": "python3", "args": ["-I", "${PLUGIN_ROOT}/scripts/follow_through.py", "portable"]}
-    hooks = {name: [handler] for name in ("UserPromptSubmit", "PostToolUse", "Stop")}
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as archive:
         archive.write(SOURCE.parents[1] / "LICENSE.md", "LICENSE.md")
         archive.writestr("plugin.json", json.dumps(manifest, indent=2))
-        archive.writestr("hooks.json", json.dumps({"$schema": SCHEMA + "hooks.schema.json", "hooks": hooks}, indent=2))
-        for path in ("skills/orchestrator/SKILL.md", "scripts/follow_through.py"):
-            archive.write(SOURCE / path, path)
+        for name in ("orchestrator", "worker"):
+            skill = f"skills/{name}/SKILL.md"
+            archive.write(SOURCE / skill, skill)
 
 
 if __name__ == "__main__":
