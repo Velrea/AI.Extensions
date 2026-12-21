@@ -1,4 +1,4 @@
-"""Sessions queue command and bundled Codex hooks. Python 3.10+, standard library."""
+"""Sessions queue command and bundled follow-through hooks. Python 3.10+, standard library."""
 
 import hashlib
 import json
@@ -9,6 +9,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import time
+import uuid
 from contextlib import closing
 
 TTL = 300
@@ -187,23 +188,30 @@ def digest(*parts):
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def receipt(session, cwd, args):
-    # The sandboxed command writes no files. Confirm the exact arguments and chat
-    # seen by the child process without copying queue contents into its output.
-    require(nonempty(session))
-    return "sessions-queue-v1:" + digest(session, os.path.normcase(cwd), args)
-
-
 def invocation(event):
-    if event["tool_name"] != "Bash":
-        return None
-    cmd = event["tool_input"]["command"]
-    if "follow_through.py" not in cmd or not isinstance(event.get("tool_response"), str):
+    # Only an exact, successful invocation of this installed script can bind.
+    # Never read queue commands from tool output or a prompt.
+    profile = event.get("tool_profile", {})
+    if profile.get("name") == "shell":
+        if profile["result"]["exit_code"] != 0 or profile["result"]["output"].strip():
+            return None
+        cmd = profile["input"]["command"]
+    else:
+        if event["tool_name"] not in ("Bash", "PowerShell"):
+            return None
+        result = event.get("tool_result", event.get("tool_response"))
+        if isinstance(result, dict):
+            if result.get("interrupted") or result.get("exit_code", 0) != 0 or result.get("stderr"):
+                return None
+            result = result.get("stdout", result.get("output"))
+        if not isinstance(result, str) or result.strip():
+            return None
+        cmd = event["tool_input"]["command"]
+    if "follow_through.py" not in cmd:
         return None
     interpreter, isolated, script, *args = shlex.split(cmd)
     if (interpreter not in ("python", "python3") or isolated != "-I" or not args
-            or not Path(script).is_absolute() or Path(script) != Path(__file__).resolve()
-            or event["tool_response"].strip() != receipt(event["session_id"], event["cwd"], args)):
+            or not Path(script).is_absolute() or Path(script) != Path(__file__).resolve()):
         return None
     return args
 
@@ -235,17 +243,17 @@ def update(db, row, args):
     return context(f"Sessions queue saved at generation {generation + 1}.")
 
 
-def hook(event):
+def hook(event, directory):
     if event.get("agent_id"):
         return {}
-    session, cwd, turn = event["session_id"], event["cwd"], event["turn_id"]
-    require(nonempty(session) and nonempty(cwd) and nonempty(turn))
+    session, cwd = event["session_id"], event["cwd"]
+    turn = event.get("turn_id")
+    require(nonempty(session) and nonempty(cwd) and ("turn_id" not in event or nonempty(turn)))
     args = None
     if event["hook_event_name"] == "PostToolUse":
         args = invocation(event)
         if not args:
             return {}
-    directory = Path(os.environ["PLUGIN_DATA"])
     require(directory.is_absolute())
     path = directory / (digest(session, cwd) + ".db")
     if not path.is_file():
@@ -254,11 +262,16 @@ def hook(event):
         if args != ["show"]:
             return {}
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        initialize(path, session, cwd, turn)
+        initialize(path, session, cwd, turn or "local:" + uuid.uuid4().hex)
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN IMMEDIATE")
         row, = db.execute("SELECT * FROM queue")
+        # Hosts without turn IDs get a fresh local epoch for each real prompt.
+        if turn is None:
+            require(row["turn"].startswith("local:"))
+            turn = "local:" + uuid.uuid4().hex if event["hook_event_name"] == "UserPromptSubmit" else row["turn"]
+            event = dict(event, turn_id=turn)
         if args is None:
             return handle(db, row, event)
         require(session == row["session"] and cwd == row["cwd"] and turn == row["turn"])
@@ -269,20 +282,35 @@ def hook(event):
             return context("Sessions queue unchanged. Run show and reconcile before retrying.")
 
 
+def dispatch(event, portable):
+    directory = Path(os.environ.get("PLUGIN_DATA") or os.environ.get("CLAUDE_PLUGIN_DATA", ""))
+    if portable and event["hook_event_name"] == "Stop":
+        event = dict(event, stop_hook_active=event["continuation_active"], last_assistant_message=None)
+    result = hook(event, directory)
+    if portable and result:
+        if result.get("decision") == "block":
+            return {"decision": "continue", "reason": result["reason"]}
+        return {"additional_context": result["hookSpecificOutput"]["additionalContext"]}
+    return result
+
+
 if __name__ == "__main__":
+    native = sys.argv[1:] == ["hook"]
+    portable = sys.argv[1:] == ["portable"]
     try:
-        if sys.argv[1:] == ["hook"]:
-            print(json.dumps(hook(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))))
+        if native or portable:
+            response = dispatch(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")), portable)
+            if response or native:
+                print(json.dumps(response))
         else:
             command, *fields = sys.argv[1:]
             if command in ("save", "resume"):
                 snapshot(fields)
             else:
                 require(command in ("show", "stop", "pause") and not fields)
-            print(receipt(os.getenv("CODEX_THREAD_ID"), os.getcwd(), sys.argv[1:]))
     except (ValueError, TypeError, AttributeError, KeyError, IndexError, OSError, sqlite3.Error,
             OverflowError, RecursionError):
-        if sys.argv[1:2] == ["hook"]:
+        if native:
             print("{}")
-        else:
-            sys.exit("Invalid sessions queue command or missing chat identity.")
+        elif not portable:
+            sys.exit("Invalid sessions queue command.")

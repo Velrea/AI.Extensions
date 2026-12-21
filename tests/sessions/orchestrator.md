@@ -83,3 +83,9 @@ Use one assignment across the orchestrator and an accessible child. Inspect the 
 ## Hook boundaries
 
 Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.
+
+## Host compatibility
+
+1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and four hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
+2. Exercise the portable archive separately. Supply a shell profile and a Stop without a turn ID or final reply. Check portable continuation and context shapes. Mark the question asked before speaking and confirm the next Stop remains silent.
+3. Remove hook support and simulate an unavailable wait tool. Expect full Markdown reconciliation, a concrete outstanding checkpoint and disclosure of the wake limit. Remove accessible workers too and verify no quiet substitution of a private implementation agent.

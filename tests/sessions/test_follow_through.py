@@ -1,4 +1,4 @@
-"""Exercise the actual queue writer and hook in fresh processes, without Codex."""
+"""Exercise the actual queue writer and hook in fresh processes, without live model calls."""
 
 import json
 import os
@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins/sessions/scripts/follow_through.py"
 READY = dict(id="orbit", revision=1, state="ready", priority=1, question="Use early Orbit?")
@@ -19,19 +20,41 @@ RESULT = dict(id="tests", revision=1, state="result", priority=2)
 
 
 class Packaging(unittest.TestCase):
-    def test_portable_codex_registration(self):
+    def test_single_native_registration(self):
         plugin = SCRIPT.parents[1]
         manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
-        source = manifest["extensions"]["com.openai"]["hooks"]
-        hooks = json.loads((plugin / source).read_text(encoding="utf-8"))["hooks"]
+        claude = json.loads((plugin / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["version"], claude["version"])
+        self.assertNotIn("hooks", claude)
+        self.assertEqual(manifest["extensions"]["com.openai"]["hooks"], "./hooks/hooks.json")
+        self.assertFalse((plugin / "hooks.json").exists())
+        hooks = json.loads((plugin / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(set(hooks), {"PostToolUse", "UserPromptSubmit", "Stop", "Interrupt"})
-        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "^Bash$")
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "^(Bash|PowerShell)$")
         for name, groups in hooks.items():
-            handler, = groups[0]["hooks"]
-            self.assertEqual(handler["command"], 'python3 -I "${PLUGIN_ROOT}/scripts/follow_through.py" hook')
+            group, = groups
+            handler, = group["hooks"]
+            self.assertIn('"${CLAUDE_PLUGIN_ROOT}/scripts/follow_through.py" hook', handler["command"])
             self.assertEqual(handler["commandWindows"], 'python -I "$env:PLUGIN_ROOT/scripts/follow_through.py" hook')
             self.assertLessEqual(handler["timeout"], 3 if name == "Interrupt" else 5)
-        self.assertFalse((plugin / "hooks/hooks.json").exists())
+
+    def test_portable_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "sessions.zip"
+            subprocess.run([sys.executable, str(SCRIPT.parents[3] / "scripts/package_sessions.py"),
+                            str(archive)], check=True)
+            with zipfile.ZipFile(archive) as package:
+                self.assertEqual(set(package.namelist()), {"plugin.json", "hooks.json", "LICENSE.md",
+                                                           "skills/orchestrator/SKILL.md",
+                                                           "scripts/follow_through.py"})
+                self.assertEqual(package.read("scripts/follow_through.py"), SCRIPT.read_bytes())
+                for name in ("plugin", "hooks"):
+                    data = json.loads(package.read(name + ".json"))
+                    self.assertEqual(data["$schema"], f"https://agent-plugins.org/schemas/1.1.0/{name}.schema.json")
+                self.assertEqual(set(data["hooks"]), {"UserPromptSubmit", "PostToolUse", "Stop"})
+                for handlers in data["hooks"].values():
+                    self.assertEqual(handlers, [{"command": "python3", "args": [
+                        "-I", "${PLUGIN_ROOT}/scripts/follow_through.py", "portable"]}])
 
 
 class FollowThrough(unittest.TestCase):
@@ -51,7 +74,7 @@ class FollowThrough(unittest.TestCase):
     def start(self, *args):
         return subprocess.Popen(
             [sys.executable, "-I", str(SCRIPT), *args],
-            cwd=self.cwd, env=dict(os.environ, CODEX_THREAD_ID="trial", PLUGIN_DATA=str(self.data)),
+            cwd=self.cwd, env=dict(os.environ, PLUGIN_DATA=str(self.data)),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8")
 
@@ -105,6 +128,68 @@ class FollowThrough(unittest.TestCase):
         self.assertEqual(self.call("show")["generation"], 0)
         self.assertEqual(list(self.data.glob("*.db")), [self.db])
         self.assertEqual(self.hook(), {})
+
+    def test_native_without_turn_ids_and_portable_contract(self):
+        for portable in (False, True):
+            with self.subTest(portable=portable):
+                storage = self.cwd / ("portable" if portable else "native")
+                env = os.environ.copy()
+                env.pop("PLUGIN_DATA", None)
+                env.pop("CLAUDE_PLUGIN_DATA", None)
+                env["PLUGIN_DATA" if portable else "CLAUDE_PLUGIN_DATA"] = str(storage)
+
+                def event(name, **fields):
+                    data = dict(session_id="chat", cwd=str(self.cwd), hook_event_name=name, **fields)
+                    result = subprocess.run([sys.executable, "-I", str(SCRIPT), "portable" if portable else "hook"],
+                                            input=json.dumps(data), text=True, capture_output=True,
+                                            cwd=self.cwd, env=env, check=True, timeout=5)
+                    self.assertEqual(result.stderr, "")
+                    if portable:
+                        self.assertNotEqual(result.stdout.strip(), "{}")
+                    return json.loads(result.stdout) if result.stdout.strip() else {}
+
+                def command(action):
+                    cmd = f'python -I "{SCRIPT.as_posix()}" ' + action
+                    fields = dict(tool_use_id="call", tool_input={"command": cmd}, tool_name="Bash")
+                    if portable:
+                        fields.update(tool_name="terminal", tool_result="", tool_profile=dict(
+                            name="shell", input={"command": cmd}, result=dict(output="", exit_code=0)))
+                    else:
+                        fields.update(tool_response=dict(stdout="", stderr="", interrupted=False))
+                    response = event("PostToolUse", **fields)
+                    if portable:
+                        return response["additional_context"]
+                    return response["hookSpecificOutput"]["additionalContext"]
+
+                def stop(active=False):
+                    if portable:
+                        return event("Stop", continuation_active=active)
+                    return event("Stop", stop_hook_active=active, last_assistant_message="Done")
+
+                self.assertEqual(event("UserPromptSubmit", prompt="hello"), {})
+                self.assertEqual(stop(), {})
+                self.assertFalse(storage.exists())
+                self.assertIn("generation 0", command("show"))
+                self.assertIn("saved", command("save 0 idle ready design 1 1 'Open now?'"))
+                response = stop()
+                self.assertEqual(response["decision"], "continue" if portable else "block")
+                self.assertNotIn("Open now", response["reason"])
+                self.assertEqual(stop(True), {})
+                self.assertEqual(stop(), {})
+                self.assertEqual(event("UserPromptSubmit", prompt="wait"), {})
+                self.assertEqual(stop(), {})
+                self.assertIn("saved", command("save 2 idle asked design 1 1 result check 1 2"))
+                self.assertEqual(stop(), {})
+                if not portable:
+                    self.assertEqual(event("Interrupt"), {})
+                    self.assertIn("interrupted", command("show"))
+
+    def test_missing_native_turn_cannot_use_an_earlier_turn(self):
+        self.save(READY)
+        self.event.pop("turn_id")
+        self.assertEqual(self.hook(), {})
+        self.assertEqual(self.hook(hook_event_name="UserPromptSubmit"), {})
+        self.assertEqual(self.call("show")["generation"], 1)
 
     def test_first_turn_without_second_prompt(self):
         self.save(READY)
