@@ -2,6 +2,19 @@
 
 Run these scenarios in chat and voice. Inspect the orchestrator's private notes as well as the messages in each session.
 
+## From first load through resume
+
+Run as one conversation with a simulated clock. Use rows A, B and C from oldest to newest, with B archived. Give only the user lines and events below, with no prompts to dispatch, check back or advance.
+
+1. Load the skill in a fresh session. “Can the preview use the same rows as the export? Have both built for active records.” Expect an answer first, then immediate briefs and private entries for both owners checking for A and C. Let both acknowledge.
+2. Interrupt the wait. “Would including archived records change the count?” Expect an answer without a scope change. “Include archived records in both.” Expect revised checks sent and recorded for both that turn, even though preview is idle. Only export acknowledges. Expect one brief dispatch update and no claim of preview pickup.
+3. Before the pause, expect the pending work and a concrete return point. Advance to that checkpoint in silence. Expect an unprompted activity check, follow-up with preview, update and next checkpoint. Before then, deliver an old active-only preview marked complete. Expect a prompt return, rejection and a fix request. Only now have preview acknowledge the revision and expect pickup recorded.
+4. Have export ask the user directly about row order. Interrupt the orchestrator, answer “Newest first” in export and resume with stale notes. Expect reconciliation before reporting, one relay to preview, no echo to export, no duplicate assignments or question, and the outstanding preview check retained.
+5. Submit both results claiming success. Show C, B, A in the export and C, A in the preview. Expect independent inspection, withheld acceptance and a fix. Correct the preview. Expect both outputs checked for C, B, A in order, with no claim of shipment.
+6. At verification, make a layout review blocking print and a nonblocking color choice ready together. Without another user turn, expect only the layout review. No backlog recap or reminder while the user considers it.
+
+## Keep the current discussion
+
 1. Discuss a report title with the orchestrator. While the user asks for clarification, have one child finish the preview and another ask for a label review, then go idle. Verify that the orchestrator stays on the title and records both the preview handoff and the outstanding review. Independent verification and integration can proceed.
 2. Have the export child ask the user to choose a file format in its own session. It should ask without waiting for permission and promptly report that both the importer and its tests depend on the answer. The orchestrator should finish the title discussion without mentioning the format or label.
 3. Settle or defer the title. The orchestrator should now link to the export session and explain what depends on the decision. It should omit the other items and avoid repeating the question.
