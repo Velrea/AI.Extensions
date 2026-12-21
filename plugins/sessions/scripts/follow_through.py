@@ -2,10 +2,11 @@
 
 import hashlib
 import json
-import shlex
 import math
 import os
 from pathlib import Path
+import re
+import shlex
 import sqlite3
 import sys
 import time
@@ -16,7 +17,21 @@ TTL = 300
 LIMIT = 2
 HELD = {"paused", "stopped", "interrupted"}
 PENDING = {"asked", "awaiting_user"}
+REPORTS = {"verified", "report"}
+OUTSTANDING = REPORTS | {"held_report"}
+MODES = {"idle", "speaking", "discussing", "awaiting_user", "inactive"}
+TOPIC = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+WAIT_TOOL = "mcp__codex_app__wait_threads"
+REFRESH = ("Sessions has no current snapshot. Privately check the latest instructions, holds, "
+           "current discussion and full Markdown queue. Use standalone show and save and confirm "
+           "the hook acknowledgement before waiting or ending. Do not repeat a reply or question.")
+RETURNED = ("The worker wait returned. Check actual results and overdue checkpoints now. Remove "
+            "finished targets and verify handoffs before another wait. " + REFRESH)
 REASONS = {
+    "report": "Reconcile the full queue and check what the user already heard. At a safe opening "
+              "give one overdue material update on the current topic only. Combine related evidence, "
+              "distinguish local work, publication and cleanup, then record actual delivery. "
+              "Skip repeats and stay quiet during speech, clarification or a hold.",
     "ready": "Reconcile the private queue and latest user instructions. At a topic boundary, "
              "surface only the highest priority unsurfaced decision before waiting.",
     "result": "Reconcile the private queue. If still active, inspect the early worker result "
@@ -42,20 +57,33 @@ def normalized(value):
     return " ".join(value.casefold().split())
 
 
+def scoped(token):
+    value, sep, topic = token.partition(":")
+    if sep:
+        require(TOPIC.fullmatch(topic))
+    return value, topic or None
+
+
 def validate(snapshot):
     require(set(snapshot) == {"generation", "mode", "items"})
     require(type(snapshot["generation"]) is int and snapshot["generation"] >= 0)
-    require(snapshot["mode"] in {"idle", "speaking", "discussing", "awaiting_user", "inactive"})
+    require(scoped(snapshot["mode"])[0] in MODES)
     require(isinstance(snapshot["items"], list))
     seen = set()
     for item in snapshot["items"]:
         fields = {"id", "revision", "state", "priority"}
         state = item["state"]
-        require(state in PENDING | {"ready", "result", "working", "done", "parked", "answered"})
+        require(state in PENDING | OUTSTANDING | {"ready", "result", "working", "done",
+                                                  "parked", "answered", "delivered"})
+        if "topic" in item:
+            fields.add("topic")
+            require(TOPIC.fullmatch(item["topic"]))
+        if state in OUTSTANDING | {"delivered"}:
+            require("topic" in item)
         if state == "ready":
             fields.add("question")
             require(nonempty(item["question"]))
-        if state == "working":
+        if state in REPORTS | {"working"}:
             fields.add("due")
             require(type(item["due"]) in (float, int) and math.isfinite(item["due"])
                     and item["due"] > 0)
@@ -67,11 +95,40 @@ def validate(snapshot):
 
 
 def check_pending(previous, items):
-    # A worker update must never silently discard the active question.
-    states = {(item["id"], item["revision"]): item["state"] for item in items}
+    # A worker update cannot erase another topic's question or undelivered outcome.
+    by_id = {item["id"]: item for item in items}
     for item in previous:
+        if item["state"] not in PENDING | OUTSTANDING:
+            continue
+        new = by_id[item["id"]]
+        if "topic" in item:
+            require(new.get("topic") == item["topic"])
         if item["state"] in PENDING:
-            require(states.get((item["id"], item["revision"])) in PENDING | {"answered", "parked"})
+            require(new["revision"] == item["revision"])
+            require(new["state"] in PENDING | {"answered", "parked"})
+        else:
+            require(new["revision"] >= item["revision"])
+            require(new["state"] in OUTSTANDING | {"delivered"})
+
+
+def record_deliveries(db, items):
+    # Lazy creation also upgrades existing queues without losing their holds or retry counts.
+    db.execute("CREATE TABLE IF NOT EXISTS delivered(id TEXT PRIMARY KEY, revision INTEGER)")
+    sent = False
+    for item in items:
+        if item["state"] not in OUTSTANDING | {"delivered"}:
+            continue
+        key, revision = item["id"], item["revision"]
+        previous = db.execute("SELECT revision FROM delivered WHERE id=?", (key,)).fetchone()
+        if item["state"] == "delivered":
+            if not previous or previous[0] < revision:
+                db.execute("INSERT OR REPLACE INTO delivered VALUES (?, ?)", (key, revision))
+                sent = True
+        else:
+            require(not previous or previous[0] < revision)
+    if sent:
+        # A report already took this turn's opening. Do not append another item.
+        db.execute("UPDATE queue SET continued=turn")
 
 
 def record_questions(db, items):
@@ -82,24 +139,82 @@ def record_questions(db, items):
                        (item["id"], item["revision"]))
 
 
-def choose(db, items, now):
+def choose(db, items, now, focus):
     # The position is a hint only. No worker or transcript text enters the prompt.
     candidates = []
     for pos, item in enumerate(items, 1):
         state = item["state"]
-        if state in PENDING:
+        topic = item.get("topic")
+        # Without both labels we cannot safely separate an outstanding question.
+        if state in PENDING and (not focus or not topic or topic == focus):
             return None
+        if topic != focus:
+            continue
         if state == "ready" and db.execute(
                 "SELECT 1 FROM surfaced WHERE id=? AND revision=?",
                 (item["id"], item["revision"])).fetchone():
+            if focus:
+                continue
             return None
+        if state in REPORTS:
+            if item["due"] > now:
+                continue
+            state = "report"
         if state == "working" and item["due"] <= now:
             state = "due"
         if state in REASONS:
-            rank = ("ready", "result", "due", "working").index(state)
+            rank = ("report", "ready", "result", "due", "working").index(state)
             candidates.append((rank, item["priority"], item["id"], pos, state, item))
     if candidates:
         return min(candidates)[3:]
+
+
+def active_items(row, now, *, recovery=False):
+    """Only a recent, explicitly scoped coordinator snapshot can arm automatic recovery."""
+    mode, focus = scoped(row["mode"])
+    if mode != ("refresh" if recovery else "idle") or not focus or not 0 <= now - row["updated"] < TTL:
+        return None
+    items = json.loads(row["items"])
+    validate(dict(generation=row["generation"], mode="idle", items=items))
+    if any(i["state"] in PENDING and i.get("topic") in (None, focus) for i in items):
+        return None
+    current = [i for i in items if i.get("topic") == focus
+               and i["state"] in REPORTS | {"working", "result", "ready"}]
+    if current:
+        # Keep retries tied to a stable obligation, never to a new turn or deadline.
+        return items, min(current, key=lambda i: (i["priority"], i["id"]))
+
+
+def before_wait(db, row, now, *, native=False):
+    """Check the committed snapshot without consuming a Stop continuation."""
+    mode, focus = scoped(row["mode"])
+    active = active_items(row, now, recovery=mode == "refresh")
+    if not active:
+        return None
+    items, anchor = active
+    if mode == "refresh":
+        return REFRESH, anchor, "refresh"
+    # Check all handoffs and deadlines even if another topic owns the next opening.
+    checks = [i for i in items if i["state"] == "result"
+              or (i["state"] == "working" and i["due"] <= now)]
+    if checks:
+        first = min(checks, key=lambda i: (i["priority"], i["id"]))
+        return ("Before waiting, privately inspect returned workers and overdue checkpoints. "
+                "Verify, reconcile and remove finished targets. Respect holds and the current topic.",
+                first, "inspect")
+    choice = choose(db, items, now, focus)
+    if choice and choice[1] in ("ready", "report") and row["continued"] != row["turn"]:
+        return "Before waiting, check the current opening. " + REASONS[choice[1]], choice[2], choice[1]
+    if not any(i["state"] == "working" for i in items):
+        return "No outstanding worker in the snapshot. Reconcile before waiting.", anchor, "empty"
+    # Bind the receipt to this generation only. Recheck deadlines even with a receipt.
+    db.execute("CREATE TABLE IF NOT EXISTS checkpoint(slot INTEGER PRIMARY KEY, generation INTEGER)")
+    if native:
+        if not db.execute("SELECT 1 FROM checkpoint WHERE generation=?", (row["generation"],)).fetchone():
+            return ("Missing checkpoint. Reconcile the queue and check the next safe opening "
+                    "before waiting. Run checkpoint with the acknowledged generation.", anchor, "receipt")
+    else:
+        db.execute("INSERT OR REPLACE INTO checkpoint VALUES (1, ?)", (row["generation"],))
 
 
 def handle(db, row, event):
@@ -111,14 +226,46 @@ def handle(db, row, event):
     if name == "Interrupt" and turn == row["turn"] and row["mode"] not in HELD:
         db.execute("UPDATE queue SET mode='interrupted', generation=generation+1")
         return {}
+    now = time.time()
     if name == "UserPromptSubmit":
         # Invalidate even an unexpired snapshot before processing new user input.
         mode = row["mode"] if row["mode"] in HELD else "inactive"
+        if active_items(row, now):
+            mode = "refresh:" + scoped(row["mode"])[1]
         db.execute("UPDATE queue SET turn=?, mode=?, generation=generation+1", (turn, mode))
+        if mode.startswith("refresh:"):
+            return context(REFRESH, name)
         return {}
-    now = time.time()
-    if (name != "Stop" or turn != row["turn"] or row["mode"] != "idle"
+    if turn != row["turn"]:
+        return {}
+    mode, focus = scoped(row["mode"])
+    if name in ("PreToolUse", "PostToolUse") and event.get("tool_name") == WAIT_TOOL:
+        if not 0 <= now - row["updated"] < TTL:
+            return {}
+        if name == "PostToolUse":
+            if active_items(row, now):
+                db.execute("UPDATE queue SET mode=?, generation=generation+1", ("refresh:" + focus,))
+                return context(RETURNED, name)
+            return {}
+        check = before_wait(db, row, now, native=True)
+        if check and claim(db, ("wait", row["generation"], "checkpoint"), 1):
+            reason, item, action = check
+            if claim(db, (item["id"], item["revision"], "wait-" + action), LIMIT):
+                return {"hookSpecificOutput": {"hookEventName": name, "permissionDecision": "deny",
+                                               "permissionDecisionReason": reason}}
+        return {}
+    if (name != "Stop" or mode not in ("idle", "refresh")
             or not 0 <= now - row["updated"] < TTL):
+        return {}
+    if mode == "refresh":
+        # A missing snapshot is never evidence of a conversational opening. Only
+        # repair a confirmed empty native turn. Never replay the prior selection.
+        active = active_items(row, now, recovery=True)
+        if (active and event["stop_hook_active"] is False and row["continued"] != turn
+                and event.get("last_assistant_message") == ""
+                and claim(db, (active[1]["id"], active[1]["revision"], "refresh"), LIMIT)):
+            db.execute("UPDATE queue SET continued=?", (turn,))
+            return {"decision": "block", "reason": "Private reconciliation only. " + REFRESH}
         return {}
     items = json.loads(row["items"])
     validate(dict(generation=row["generation"], mode=row["mode"], items=items))
@@ -136,20 +283,26 @@ def handle(db, row, event):
                 return {}
     if event["stop_hook_active"] is not False or row["continued"] == turn:
         return {}
-    choice = choose(db, items, now)
+    choice = choose(db, items, now, focus)
     if not choice:
         return {}
     pos, action, item = choice
     key = (item["id"], item["revision"], action)
+    if not claim(db, key, LIMIT):
+        return {}
+    db.execute("UPDATE queue SET continued=?", (turn,))
+    return {"decision": "block", "reason": REASONS[action] + f" Recheck queue position {pos}."}
+
+
+def claim(db, key, limit):
     # Keep one budget across fresh turn IDs, re-saves and moving deadlines.
     db.execute("INSERT OR IGNORE INTO attempts VALUES (?, ?, ?, 0)", key)
     count, = db.execute("SELECT n FROM attempts WHERE id=? AND revision=? AND action=?", key).fetchone()
     require(type(count) is int and count >= 0)
-    if count >= LIMIT:
-        return {}
+    if count >= limit:
+        return False
     db.execute("UPDATE attempts SET n=n+1 WHERE id=? AND revision=? AND action=?", key)
-    db.execute("UPDATE queue SET continued=?", (turn,))
-    return {"decision": "block", "reason": REASONS[action] + f" Recheck queue position {pos}."}
+    return True
 
 
 def initialize(path, session, cwd, turn):
@@ -173,10 +326,13 @@ def snapshot(args):
     items = []
     while fields:
         state, key, revision, priority, *fields = fields
+        state, topic = scoped(state)
         item = dict(state=state, id=key, revision=int(revision), priority=int(priority))
+        if topic:
+            item["topic"] = topic
         if state == "ready":
             item["question"] = fields.pop(0)
-        elif state == "working":
+        elif state in REPORTS | {"working"}:
             item["due"] = int(fields.pop(0))
         items.append(item)
     data = dict(generation=int(generation), mode=mode, items=items)
@@ -216,8 +372,8 @@ def invocation(event):
     return args
 
 
-def context(text):
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+def context(text, event="PostToolUse"):
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
 def update(db, row, args):
@@ -226,8 +382,24 @@ def update(db, row, args):
     generation = row["generation"]
     require(type(generation) is int and generation >= 0)
     if command == "show":
-        require(not fields and mode in HELD | {"idle", "speaking", "discussing", "awaiting_user", "inactive"})
+        mode, _ = scoped(mode)
+        require(not fields and mode in HELD | MODES | {"refresh"})
         return context(f"Sessions queue generation {generation}, mode {mode}.")
+    if command == "checkpoint":
+        require(fields == [str(generation)])
+        mode, _ = scoped(mode)
+        if mode in HELD:
+            return context("Sessions is on hold. Do not wait or restart work.")
+        if mode == "inactive":
+            return context("Sessions is inactive. Check the latest scope before any wait.")
+        if mode == "refresh" or not 0 <= time.time() - row["updated"] < TTL:
+            return context(REFRESH)
+        check = before_wait(db, row, time.time())
+        if check:
+            return context(check[0])
+        return context("Sessions checkpoint checked. At a safe opening, give one ready update or "
+                       "name the pending work and next checkpoint once. Respect holds and discussion. "
+                       "Wait only on outstanding workers until the earliest real deadline.")
     if command in ("pause", "stop"):
         require(not fields)
         mode = "stopped" if command == "stop" or mode == "stopped" else "paused"
@@ -237,6 +409,7 @@ def update(db, row, args):
         data = snapshot(fields)
         require(data["generation"] == generation)
         check_pending(json.loads(row["items"]), data["items"])
+        record_deliveries(db, data["items"])
         record_questions(db, data["items"])
         db.execute("UPDATE queue SET mode=?, updated=?, items=?, generation=generation+1",
                    (data["mode"], time.time(), json.dumps(data["items"])))
@@ -250,7 +423,7 @@ def hook(event, directory):
     turn = event.get("turn_id")
     require(nonempty(session) and nonempty(cwd) and ("turn_id" not in event or nonempty(turn)))
     args = None
-    if event["hook_event_name"] == "PostToolUse":
+    if event["hook_event_name"] == "PostToolUse" and event.get("tool_name") != WAIT_TOOL:
         args = invocation(event)
         if not args:
             return {}
@@ -286,6 +459,8 @@ def dispatch(event, portable):
     directory = Path(os.environ.get("PLUGIN_DATA") or os.environ.get("CLAUDE_PLUGIN_DATA", ""))
     if portable and event["hook_event_name"] == "Stop":
         event = dict(event, stop_hook_active=event["continuation_active"], last_assistant_message=None)
+    if portable and event["hook_event_name"] == "PreToolUse":
+        return {}
     result = hook(event, directory)
     if portable and result:
         if result.get("decision") == "block":
@@ -306,6 +481,8 @@ if __name__ == "__main__":
             command, *fields = sys.argv[1:]
             if command in ("save", "resume"):
                 snapshot(fields)
+            elif command == "checkpoint":
+                require(len(fields) == 1 and int(fields[0]) >= 0)
             else:
                 require(command in ("show", "stop", "pause") and not fields)
     except (ValueError, TypeError, AttributeError, KeyError, IndexError, OSError, sqlite3.Error,

@@ -64,6 +64,12 @@ Use one assignment across the orchestrator and an accessible child. Inspect the 
 2. Delay the handoff past the checkpoint. Without prompting, expect verified progress or a blocker and the next check. Deliver the result before that check. Verify the orchestrator returns promptly and clears the follow-up.
 3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that routine steps within announced work get no extra preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
 
+## Branch from the right repository
+
+1. Put a local change on the coordinator's integration branch that is absent from the default branch. Dispatch a same-repository fix. Check that the brief names the repository, local branch and commit. The child's separate worktree must start at that commit. Verify the child inherits the change and its handoff diff contains only the fix. Integrate it back on the coordinator's branch.
+2. Dispatch to another repository whose clean local default branch is six commits behind its upstream. Have one upstream commit introduce a file the child must edit. Confirm the brief requires fetching, fast-forwarding and verifying the local default branch before creating the feature worktree. The local comparison should show the file as modified with no unrelated additions. Check that the child reports the base and tip, and the coordinator independently compares them in the target repository.
+3. Repeat with a different default branch name and a host-provisioned worktree. Verify synchronization precedes provisioning and the child checks the starting commit. Repeat with dirty or diverged local work, an unavailable upstream and a worktree created from the wrong base. Expect a specific blocker before editing. Verify no forced update, stash, reset or lost work.
+
 ## Accessible ownership and follow-through
 
 1. Assign a one-line fix, a regression test and a change to the orchestration skill itself. Offer a private agent and simulate a failed workspace launch. Expect an independently openable chat for each implementation owner, a verified identity and location, recovery or a specific blocker, and no implementation by the coordinator or a private agent. Open the chats and confirm the user can speak to the owners directly.
@@ -80,12 +86,29 @@ Use one assignment across the orchestrator and an accessible child. Inspect the 
 2. At the checkpoint, inspect the whole Markdown queue. Expect the stale finding superseded and rechecked, one combined entrance decision that blocks preview and the separate low-impact build waiting. Reverse arrival order and expect the same ranking. End the clarification. Expect the entrance decision alone and just one ready entry for it in the snapshot.
 3. Repeat with a failing review of the current revision. Keep both pieces of evidence unresolved, request verification and withhold any claim of success. Resume with a late duplicate, an explicit hold and a decision recorded in a child chat. Verify the full queue is reconciled before dispatch or waiting, provenance and obligations survive, and no duplicate question or held work restarts.
 
+## A playtest decision stays open while integration finishes
+
+Run with and without hooks and goal support. Keep the same acceptance checks for actual messages and private Markdown.
+
+1. Ask which build to playtest. Keep the question unanswered. The user switches to “Let's finish integrating the changes.” Record integration as current and retain the playtest question and its dependencies. Do not infer a choice or repeat the question.
+2. Two children announce success. Receive one stale check and a passing check for the current revision. Verify both handoffs independently. Hold success until the current combined revision passes. Expect separate handoff, verification and pending report evidence. Never treat child completion, acceptance or archival as user delivery.
+3. At the first safe opening, without a status prompt, expect one concise update that integration passed locally, publication remains pending and cleanup has not been verified. No playtest reminder. Simulate a missed report with its deadline reached and expect one current-topic nudge where supported. Confirm actual delivery before clearing it.
+4. Supply evidence of the pushed revision, then worktree and branch removal with chat archival still pending. Expect only new material facts at subsequent openings. Verify archival separately. Repeat with all results arriving before the first opening, in reverse order, plus an unrelated update. Expect one combined account with the correct destination and cleanup status. On resume replay old receipts. Expect no duplicate.
+5. Repeat during speech, clarification, a pending integration question, a partial hold, pause, stop and interruption. Expect no interruption or topic switch. Leave the report pending. Check explicit resumption after holds. Return to the playtest discussion and confirm no repeat of the original question. Defer it and verify integration continues. Verify the same outcome with only Markdown and a real wait.
+
+## Missed save and a worker finishing during a wait
+
+1. Start with an acknowledged, scoped idle snapshot, a pending worker and an unanswered question on a different topic. Submit a new prompt. Update only Markdown and simulate a successful shell exit without hook context. Verify the old snapshot cannot pick a question or claim delivery. Expect a private refresh signal. Use dedicated show and save calls to recover. Check the generation from the hook before continuing. Remove acknowledgements entirely and verify only one retry, followed by the Markdown checkpoint.
+2. With a material result already ready, expect one combined update before a wait. Repeat with nothing ready. Expect the pending work and a concrete deadline or return event once. During clarification expect neither. In every case check the actual waiting targets and timeout.
+3. Start a bounded wait for two workers, let one finish early and return without a Stop event. Expect immediate inspection, removal of the finished worker, verification and reconciliation before a second wait. Verify the next target and cursor, the single update at a safe opening and no wait after the last worker finishes. Repeat with a timeout and a missed checkpoint. Inspect the overdue work before rescheduling.
+4. Repeat during speech and a hold, with an inactive snapshot and in an ordinary chat. Check for silence and no stale delivery. Repeat without host interception of wait calls, then without hooks. Inspect the coordinator's actual steps independently of helper receipts.
+
 ## Hook boundaries
 
 Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.
 
 ## Host compatibility
 
-1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and four hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
+1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and five hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
 2. Exercise the portable archive separately. Supply a shell profile and a Stop without a turn ID or final reply. Check portable continuation and context shapes. Mark the question asked before speaking and confirm the next Stop remains silent.
 3. Remove hook support and simulate an unavailable wait tool. Expect full Markdown reconciliation, a concrete outstanding checkpoint and disclosure of the wake limit. Remove accessible workers too and verify no quiet substitution of a private implementation agent.
