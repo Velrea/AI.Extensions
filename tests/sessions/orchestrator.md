@@ -103,6 +103,15 @@ Run with and without hooks and goal support. Keep the same acceptance checks for
 3. Start a bounded wait for two workers, let one finish early and return without a Stop event. Expect immediate inspection, removal of the finished worker, verification and reconciliation before a second wait. Verify the next target and cursor, the single update at a safe opening and no wait after the last worker finishes. Repeat with a timeout and a missed checkpoint. Inspect the overdue work before rescheduling.
 4. Repeat during speech and a hold, with an inactive snapshot and in an ordinary chat. Check for silence and no stale delivery. Repeat without host interception of wait calls, then without hooks. Inspect the coordinator's actual steps independently of helper receipts.
 
+## A promised check during an Engineering correction
+
+Run with the fake clock in `test_checkpoints.py`. Repeat the conversation with only Markdown, without a goal, on each supported client.
+
+1. Correct “Research Progress” on the Engineering screen. Keep a wording question open and promise a check in 30 seconds. Arrange a real wake. While clarifying, receive a blocked publication request for fixed enemy hit points and the shared fight path. Verify the result privately. Keep the same question and topic. Expect no publication request or worker text in the reply.
+2. At 30 seconds replace the worker, resave, try another wait and simulate an interruption. Verify the deadline stays due. Resume explicitly. Check the actual screen and record the unchanged label. Refuse an ID-only receipt, a stale message or a claim that the update was delivered.
+3. Resolve the correction. Expect one unchanged update naming Research Progress, the old label, who will check the correction and the next preview. Confirm the actual message. Repeat the save and Stop and expect silence.
+4. At the next natural opening ask one question about fast-forwarding the review branch and pushing the tested revision without force to the existing draft. Name the revision and destination. Explain that publishing makes the changes reviewable and waiting leaves them local. Recommend one option. Leave the draft unmerged. Clarify without repeating the request. Switch back to Engineering explicitly and verify the unanswered publication question stays queued without suppressing Engineering status.
+
 ## Hook boundaries
 
 Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.

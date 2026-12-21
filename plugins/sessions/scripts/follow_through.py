@@ -18,7 +18,20 @@ LIMIT = 2
 HELD = {"paused", "stopped", "interrupted"}
 PENDING = {"asked", "awaiting_user"}
 REPORTS = {"verified", "report"}
-OUTSTANDING = REPORTS | {"held_report"}
+PROMISES = {"promise", "checked"}
+HELD_REPORTS = {"held_report", "held_promise", "held_checked"}
+OUTSTANDING = REPORTS | PROMISES | HELD_REPORTS
+DETAILS = {
+    "ready": ("problem", "scope", "option", "effect", "alternative", "tradeoff",
+              "recommendation", "question"),
+    "promise": ("work",),
+    "report": ("work", "status", "finding", "owner", "action", "when", "intervention"),
+    "delivered": ("reference", "message"),
+}
+BOUNDARIES = {"switch", "resolved", "deferred", "dispatched"}
+CHECK_DUE = ("Promised checkpoint overdue. Check the work now even if unchanged. Preserve the "
+             "deadline and queue one concrete report. Stay private during discussion, speech, "
+             "pending input or another topic. Do not retry the wait until addressed.")
 MODES = {"idle", "speaking", "discussing", "awaiting_user", "inactive"}
 TOPIC = re.compile(r"[a-zA-Z0-9_-]{1,64}")
 WAIT_TOOL = "mcp__codex_app__wait_threads"
@@ -28,8 +41,9 @@ REFRESH = ("Sessions has no current snapshot. Privately check the latest instruc
 RETURNED = ("The worker wait returned. Check actual results and overdue checkpoints now. Remove "
             "finished targets and verify handoffs before another wait. " + REFRESH)
 REASONS = {
+    "promise": CHECK_DUE,
     "report": "Reconcile the full queue and check what the user already heard. At a safe opening "
-              "give one overdue material update on the current topic only. Combine related evidence, "
+              "give one overdue material update or promised unchanged report on this topic. Combine related evidence, "
               "distinguish local work, publication and cleanup, then record actual delivery. "
               "Skip repeats and stay quiet during speech, clarification or a hold.",
     "ready": "Reconcile the private queue and latest user instructions. At a topic boundary, "
@@ -64,6 +78,34 @@ def scoped(token):
     return value, topic or None
 
 
+def detail_fields(state):
+    base = state.removeprefix("held_")
+    return DETAILS.get("report" if base in REPORTS | {"checked"} else base, ())
+
+
+def validate_details(item):
+    for field in detail_fields(item["state"]):
+        value = normalized(item[field])
+        require(item[field].isprintable() and "|" not in value and len(value) <= 1200)
+        if field == "status":
+            require(item[field] in ("changed", "unchanged"))
+        elif field == "when":
+            require(re.fullmatch(r"(?:after|when|once|on|before) \S.+|at (?:[01]?\d|2[0-3]):[0-5]\d(?: .+)?", value))
+        elif field == "reference":
+            require(TOPIC.fullmatch(item[field]))
+        elif field == "intervention" and value == "none":
+            continue
+        else:
+            require(value not in {"none", "unknown", "tbd", "pending", "n/a", "later", "soon",
+                                  "delivered", normalized(item["id"])})
+            if field != "owner":
+                require(len(value.split()) >= 2)
+    if item["state"] == "ready":
+        require(item["question"].rstrip().endswith("?"))
+        require(normalized(item["option"]) != normalized(item["alternative"]))
+        require(normalized(item["effect"]) != normalized(item["tradeoff"]))
+
+
 def validate(snapshot):
     require(set(snapshot) == {"generation", "mode", "items"})
     require(type(snapshot["generation"]) is int and snapshot["generation"] >= 0)
@@ -80,55 +122,118 @@ def validate(snapshot):
             require(TOPIC.fullmatch(item["topic"]))
         if state in OUTSTANDING | {"delivered"}:
             require("topic" in item)
-        if state == "ready":
-            fields.add("question")
-            require(nonempty(item["question"]))
-        if state in REPORTS | {"working"}:
+        if state in OUTSTANDING | {"working"}:
             fields.add("due")
             require(type(item["due"]) in (float, int) and math.isfinite(item["due"])
                     and item["due"] > 0)
-        require(set(item) == fields)
+        require(set(item) == fields.union(detail_fields(state)))
         require(type(item["revision"]) is int and 0 < item["revision"] <= 2**63 - 1)
         require(type(item["priority"]) is int)
-        require(nonempty(item["id"]) and item["id"] not in seen)
+        require(TOPIC.fullmatch(item["id"]) and item["id"] not in seen)
+        validate_details(item)
         seen.add(item["id"])
 
 
-def check_pending(previous, items):
-    # A worker update cannot erase another topic's question or undelivered outcome.
+def check_focus(old_mode, new_mode, boundary, items, now):
+    old, focus = scoped(old_mode)
+    mode, target = scoped(new_mode)
+    if not focus:
+        return
+    require(target)
+    if focus != target or (old != "idle" and mode == "idle"):
+        require(boundary in BOUNDARIES)
+    if boundary in BOUNDARIES - {"switch"}:
+        # A natural opening requires the old discussion to have ended.
+        require(not any(i["state"] in PENDING and i.get("topic") in (focus, None) for i in items))
+        if focus != target:
+            require(not any(i["state"] in REPORTS | PROMISES and i["topic"] == focus
+                            and i["due"] <= now for i in items))
+
+
+def check_pending(previous, items, now, release):
     by_id = {item["id"]: item for item in items}
     for item in previous:
-        if item["state"] not in PENDING | OUTSTANDING:
+        state = item["state"]
+        if state not in PENDING | OUTSTANDING | {"ready"}:
             continue
         new = by_id[item["id"]]
         if "topic" in item:
             require(new.get("topic") == item["topic"])
-        if item["state"] in PENDING:
+        if state in PENDING | {"ready"}:
             require(new["revision"] == item["revision"])
-            require(new["state"] in PENDING | {"answered", "parked"})
+            if state == new["state"] == "ready":
+                # Allow legacy questions to gain detail, never to be silently replaced.
+                require(all(new[k] == item[k] for k in DETAILS["ready"] if k in item))
+            else:
+                require(new["state"] in PENDING | {"answered", "parked"})
+            continue
+        if state in HELD_REPORTS:
+            require(release or new["state"] in HELD_REPORTS)
+        base = state.removeprefix("held_")
+        target = new["state"].removeprefix("held_")
+        if target == "delivered":
+            require(state in REPORTS | {"checked"})
+            continue
+        if base in PROMISES:
+            require(new["revision"] == item["revision"] and new["due"] == item["due"])
+            require(new["work"] == item["work"])
+            require(target == base or (base == "promise" and target == "checked"
+                                       and state == "promise" and now >= item["due"]))
         else:
-            require(new["revision"] >= item["revision"])
-            require(new["state"] in OUTSTANDING | {"delivered"})
+            require(target in REPORTS and new["revision"] >= item["revision"])
+            # Old held reports had no deadline. Reconstruct it from Markdown on upgrade.
+            require("due" not in item or new["due"] <= item["due"])
 
 
-def record_deliveries(db, items):
-    # Lazy creation also upgrades existing queues without losing their holds or retry counts.
+def record_deliveries(db, row, previous, items, mode, now):
     db.execute("CREATE TABLE IF NOT EXISTS delivered(id TEXT PRIMARY KEY, revision INTEGER)")
+    db.execute("CREATE TABLE IF NOT EXISTS receipts(reference TEXT PRIMARY KEY, id TEXT, revision INTEGER)")
+    old = {i["id"]: i for i in previous}
+    opening, focus = scoped(mode)
     sent = False
     for item in items:
-        if item["state"] not in OUTSTANDING | {"delivered"}:
-            continue
+        state = item["state"]
         key, revision = item["id"], item["revision"]
-        previous = db.execute("SELECT revision FROM delivered WHERE id=?", (key,)).fetchone()
-        if item["state"] == "delivered":
-            if not previous or previous[0] < revision:
-                db.execute("INSERT OR REPLACE INTO delivered VALUES (?, ?)", (key, revision))
-                sent = True
-        else:
-            require(not previous or previous[0] < revision)
+        prior = old.get(key, {})
+        if state in PENDING and prior.get("state") == "ready":
+            require(not sent and item.get("topic") == focus and opening in ("idle", "awaiting_user"))
+            require(scoped(row["conversation"]) == ("idle", focus))
+            choice = choose(db, previous, now, focus)
+            require(choice and choice[1] == "ready" and choice[2]["id"] == key)
+            require(not any(i["state"] in PENDING and i.get("topic") in (None, focus)
+                            and i["id"] != key for i in items))
+            require(not any(i["state"] in REPORTS | PROMISES and i["topic"] == focus
+                            and i["due"] <= now for i in items))
+            sent = True
+        if state not in OUTSTANDING | {"delivered"}:
+            continue
+        last = db.execute("SELECT revision FROM delivered WHERE id=?", (key,)).fetchone()
+        if state == "delivered" and item == prior:
+            continue
+        require(not last or (last[0] < revision and state.removeprefix("held_") not in PROMISES))
+        if state == "delivered":
+            require(not sent and opening == "idle" and focus == item["topic"])
+            require(prior["revision"] == revision and prior["state"] in REPORTS | {"checked"})
+            require(now >= prior["due"])
+            require(not any(i["state"] in PENDING and i.get("topic") in (None, focus) for i in items))
+            # Require a reference and the actual sent wording covering this saved report.
+            # The host cannot attest to the message or to hearing it.
+            message = normalized(item["message"])
+            for field in DETAILS["report"]:
+                if field == "status" and prior[field] == "changed":
+                    continue
+                if field == "intervention" and prior[field] == "none":
+                    continue
+                require(normalized(prior[field]) in message)
+            require(db.execute("INSERT OR IGNORE INTO receipts VALUES (?, ?, ?)",
+                               (item["reference"], key, revision)).rowcount)
+            db.execute("INSERT OR REPLACE INTO delivered VALUES (?, ?)", (key, revision))
+            sent = True
+        elif state.removeprefix("held_") == "checked":
+            require(prior.get("state") in PROMISES | {"held_checked"})
     if sent:
-        # A report already took this turn's opening. Do not append another item.
-        db.execute("UPDATE queue SET continued=turn")
+        require(row["presented"] != row["turn"])
+        db.execute("UPDATE queue SET continued=turn, presented=turn")
 
 
 def record_questions(db, items):
@@ -156,14 +261,15 @@ def choose(db, items, now, focus):
             if focus:
                 continue
             return None
-        if state in REPORTS:
+        if state in REPORTS | PROMISES:
             if item["due"] > now:
                 continue
-            state = "report"
+            if state != "promise":
+                state = "report"
         if state == "working" and item["due"] <= now:
             state = "due"
         if state in REASONS:
-            rank = ("report", "ready", "result", "due", "working").index(state)
+            rank = ("promise", "report", "ready", "result", "due", "working").index(state)
             candidates.append((rank, item["priority"], item["id"], pos, state, item))
     if candidates:
         return min(candidates)[3:]
@@ -172,6 +278,8 @@ def choose(db, items, now, focus):
 def active_items(row, now, *, recovery=False):
     """Only a recent, explicitly scoped coordinator snapshot can arm automatic recovery."""
     mode, focus = scoped(row["mode"])
+    if recovery and scoped(row["conversation"])[0] != "idle":
+        return None
     if mode != ("refresh" if recovery else "idle") or not focus or not 0 <= now - row["updated"] < TTL:
         return None
     items = json.loads(row["items"])
@@ -179,40 +287,57 @@ def active_items(row, now, *, recovery=False):
     if any(i["state"] in PENDING and i.get("topic") in (None, focus) for i in items):
         return None
     current = [i for i in items if i.get("topic") == focus
-               and i["state"] in REPORTS | {"working", "result", "ready"}]
+               and i["state"] in REPORTS | PROMISES | {"working", "result", "ready"}]
     if current:
         # Keep retries tied to a stable obligation, never to a new turn or deadline.
         return items, min(current, key=lambda i: (i["priority"], i["id"]))
 
 
-def before_wait(db, row, now, *, native=False):
+def before_wait(db, row, now, *, event=None):
     """Check the committed snapshot without consuming a Stop continuation."""
     mode, focus = scoped(row["mode"])
-    active = active_items(row, now, recovery=mode == "refresh")
-    if not active:
+    items = json.loads(row["items"])
+    if mode in HELD:
+        return "Sessions is on hold. Do not wait or restart work."
+    if not items and mode == "inactive":
         return None
-    items, anchor = active
-    if mode == "refresh":
-        return REFRESH, anchor, "refresh"
+    validate(dict(generation=row["generation"], mode="idle", items=items))
+    if any(i["state"] in PROMISES | REPORTS and i["due"] <= now for i in items):
+        if mode == "idle" and row["presented"] != row["turn"]:
+            choice = choose(db, items, now, focus)
+            if choice and choice[1] in ("promise", "report") and 0 <= now - row["updated"] < TTL:
+                return "Before waiting, check the current opening. " + REASONS[choice[1]]
+        return ("Overdue report pending. Check privately. Do not interrupt or switch topics. "
+                "Wait only after reporting at a safe opening. Do not retry this wait.")
+    if mode == "inactive":
+        return REFRESH if any(i["state"] in PROMISES | REPORTS for i in items) else None
+    if mode == "refresh" or not 0 <= now - row["updated"] < TTL:
+        return REFRESH
     # Check all handoffs and deadlines even if another topic owns the next opening.
     checks = [i for i in items if i["state"] == "result"
               or (i["state"] == "working" and i["due"] <= now)]
     if checks:
-        first = min(checks, key=lambda i: (i["priority"], i["id"]))
         return ("Before waiting, privately inspect returned workers and overdue checkpoints. "
-                "Verify, reconcile and remove finished targets. Respect holds and the current topic.",
-                first, "inspect")
+                "Verify, reconcile and remove finished targets. Respect holds and the current topic."
+                " Do not retry until reconciled.")
     choice = choose(db, items, now, focus)
-    if choice and choice[1] in ("ready", "report") and row["continued"] != row["turn"]:
-        return "Before waiting, check the current opening. " + REASONS[choice[1]], choice[2], choice[1]
+    if mode == "idle" and choice and choice[1] == "ready" and row["presented"] != row["turn"]:
+        return "Before waiting, check the current opening. " + REASONS[choice[1]]
     if not any(i["state"] == "working" for i in items):
-        return "No outstanding worker in the snapshot. Reconcile before waiting.", anchor, "empty"
+        return "No outstanding worker in the snapshot. Reconcile before waiting."
     # Bind the receipt to this generation only. Recheck deadlines even with a receipt.
     db.execute("CREATE TABLE IF NOT EXISTS checkpoint(slot INTEGER PRIMARY KEY, generation INTEGER)")
-    if native:
-        if not db.execute("SELECT 1 FROM checkpoint WHERE generation=?", (row["generation"],)).fetchone():
+    if event is not None:
+        if not db.execute("DELETE FROM checkpoint WHERE generation=?", (row["generation"],)).rowcount:
             return ("Missing checkpoint. Reconcile the queue and check the next safe opening "
-                    "before waiting. Run checkpoint with the acknowledged generation.", anchor, "receipt")
+                    "before waiting. Run checkpoint with the acknowledged generation.")
+        promises = [i["due"] for i in items if i["state"] == "promise"]
+        if promises:
+            inputs = event.get("tool_input")
+            timeout = inputs.get("timeoutMs") if isinstance(inputs, dict) else None
+            if type(timeout) is not int or not 0 < timeout <= (min(promises) - now) * 1000:
+                return ("A promised checkpoint requires an explicit timeout within the remaining "
+                        "time. Reconcile and shorten the wait or use a confirmed wake mechanism.")
     else:
         db.execute("INSERT OR REPLACE INTO checkpoint VALUES (1, ?)", (row["generation"],))
 
@@ -230,7 +355,12 @@ def handle(db, row, event):
     if name == "UserPromptSubmit":
         # Invalidate even an unexpired snapshot before processing new user input.
         mode = row["mode"] if row["mode"] in HELD else "inactive"
-        if active_items(row, now):
+        try:
+            active = active_items(row, now)
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            # A legacy or malformed snapshot must never prevent turn invalidation.
+            active = None
+        if active:
             mode = "refresh:" + scoped(row["mode"])[1]
         db.execute("UPDATE queue SET turn=?, mode=?, generation=generation+1", (turn, mode))
         if mode.startswith("refresh:"):
@@ -240,19 +370,17 @@ def handle(db, row, event):
         return {}
     mode, focus = scoped(row["mode"])
     if name in ("PreToolUse", "PostToolUse") and event.get("tool_name") == WAIT_TOOL:
-        if not 0 <= now - row["updated"] < TTL:
-            return {}
         if name == "PostToolUse":
-            if active_items(row, now):
-                db.execute("UPDATE queue SET mode=?, generation=generation+1", ("refresh:" + focus,))
+            if mode not in HELD | {"inactive", "refresh"} and json.loads(row["items"]):
+                refresh = "refresh:" + focus if focus else "inactive"
+                db.execute("UPDATE queue SET mode=?, generation=generation+1", (refresh,))
                 return context(RETURNED, name)
             return {}
-        check = before_wait(db, row, now, native=True)
-        if check and claim(db, ("wait", row["generation"], "checkpoint"), 1):
-            reason, item, action = check
-            if claim(db, (item["id"], item["revision"], "wait-" + action), LIMIT):
-                return {"hookSpecificOutput": {"hookEventName": name, "permissionDecision": "deny",
-                                               "permissionDecisionReason": reason}}
+        # A refusal is passive. Never grant a wait just because a retry budget ran out.
+        reason = before_wait(db, row, now, event=event)
+        if reason:
+            return {"hookSpecificOutput": {"hookEventName": name, "permissionDecision": "deny",
+                                           "permissionDecisionReason": reason}}
         return {}
     if (name != "Stop" or mode not in ("idle", "refresh")
             or not 0 <= now - row["updated"] < TTL):
@@ -274,12 +402,15 @@ def handle(db, row, event):
     if message and message.strip():
         text = normalized(message)
         for item in items:
-            if item["state"] == "ready" and normalized(item["question"]) in text:
+            if (item["state"] == "ready" and item.get("topic") == focus
+                    and normalized(item["question"]) in text):
                 # Persist the fallback hold even if the next report replaces the snapshot.
                 item["state"] = "asked"
-                del item["question"]
+                for field in DETAILS["ready"]:
+                    del item[field]
                 record_questions(db, items)
-                db.execute("UPDATE queue SET items=?, generation=generation+1", (json.dumps(items),))
+                db.execute("UPDATE queue SET items=?, generation=generation+1, continued=turn, presented=turn",
+                           (json.dumps(items),))
                 return {}
     if event["stop_hook_active"] is not False or row["continued"] == turn:
         return {}
@@ -323,6 +454,10 @@ def initialize(path, session, cwd, turn):
 
 def snapshot(args):
     generation, mode, *fields = args
+    boundary = None
+    if fields and fields[0].startswith("@"):
+        boundary = fields.pop(0)[1:]
+        require(boundary in BOUNDARIES | {"release"})
     items = []
     while fields:
         state, key, revision, priority, *fields = fields
@@ -330,14 +465,15 @@ def snapshot(args):
         item = dict(state=state, id=key, revision=int(revision), priority=int(priority))
         if topic:
             item["topic"] = topic
-        if state == "ready":
-            item["question"] = fields.pop(0)
-        elif state in REPORTS | {"working"}:
+        if state in OUTSTANDING | {"working"}:
             item["due"] = int(fields.pop(0))
+        details = detail_fields(state)
+        if details:
+            item.update(zip(details, fields.pop(0).split("|"), strict=True))
         items.append(item)
     data = dict(generation=int(generation), mode=mode, items=items)
     validate(data)
-    return data
+    return data, boundary
 
 
 def digest(*parts):
@@ -384,19 +520,15 @@ def update(db, row, args):
     if command == "show":
         mode, _ = scoped(mode)
         require(not fields and mode in HELD | MODES | {"refresh"})
-        return context(f"Sessions queue generation {generation}, mode {mode}.")
+        return context(f"Sessions queue generation {generation}, mode {mode}." + due_notice(row))
     if command == "checkpoint":
         require(fields == [str(generation)])
         mode, _ = scoped(mode)
-        if mode in HELD:
-            return context("Sessions is on hold. Do not wait or restart work.")
-        if mode == "inactive":
-            return context("Sessions is inactive. Check the latest scope before any wait.")
-        if mode == "refresh" or not 0 <= time.time() - row["updated"] < TTL:
-            return context(REFRESH)
         check = before_wait(db, row, time.time())
         if check:
-            return context(check[0])
+            return context(check)
+        if mode == "inactive":
+            return context("Sessions is inactive. Check the latest scope before any wait.")
         return context("Sessions checkpoint checked. At a safe opening, give one ready update or "
                        "name the pending work and next checkpoint once. Respect holds and discussion. "
                        "Wait only on outstanding workers until the earliest real deadline.")
@@ -406,14 +538,28 @@ def update(db, row, args):
         db.execute("UPDATE queue SET mode=?, generation=generation+1", (mode,))
     else:
         require(command in ("save", "resume") and (mode in HELD) == (command == "resume"))
-        data = snapshot(fields)
+        data, boundary = snapshot(fields)
         require(data["generation"] == generation)
-        check_pending(json.loads(row["items"]), data["items"])
-        record_deliveries(db, data["items"])
-        record_questions(db, data["items"])
-        db.execute("UPDATE queue SET mode=?, updated=?, items=?, generation=generation+1",
-                   (data["mode"], time.time(), json.dumps(data["items"])))
-    return context(f"Sessions queue saved at generation {generation + 1}.")
+        previous = json.loads(row["items"])
+        items, new_mode = data["items"], data["mode"]
+        now = time.time()
+        check_focus(row["conversation"], new_mode, boundary, items, now)
+        check_pending(previous, items, now, boundary == "release" or command == "resume")
+        record_deliveries(db, row, previous, items, new_mode, now)
+        record_questions(db, items)
+        db.execute("UPDATE queue SET mode=?, conversation=?, updated=?, items=?, generation=generation+1",
+                   (new_mode, new_mode, now, json.dumps(items)))
+    saved = db.execute("SELECT mode, items FROM queue").fetchone()
+    return context(f"Sessions queue saved at generation {generation + 1}." + due_notice(saved))
+
+
+def due_notice(row):
+    if row["mode"] in HELD:
+        return ""
+    items = json.loads(row["items"])
+    if any(i["state"] in PROMISES and i["due"] <= time.time() for i in items):
+        return " Promised report due. Reconcile privately and keep the current topic."
+    return ""
 
 
 def hook(event, directory):
@@ -439,6 +585,11 @@ def hook(event, directory):
     with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN IMMEDIATE")
+        # Preserve the last explicit conversation through prompt invalidation and holds.
+        if "conversation" not in {c["name"] for c in db.execute("PRAGMA table_info(queue)")}:
+            db.execute("ALTER TABLE queue ADD COLUMN conversation TEXT")
+            db.execute("ALTER TABLE queue ADD COLUMN presented TEXT")
+            db.execute("UPDATE queue SET conversation=mode")
         row, = db.execute("SELECT * FROM queue")
         # Hosts without turn IDs get a fresh local epoch for each real prompt.
         if turn is None:
