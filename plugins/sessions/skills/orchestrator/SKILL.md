@@ -89,7 +89,9 @@ The Markdown queue, explicit checks and active waits work independently of hooks
 
 - Clarify what affects the outcome. Delegate only agreed scope. Queue unrelated findings for a later opening.
 - Agree on interfaces first. Parallelize independently verifiable work, including compatible edits to one file. Combine or sequence dependent work.
-- For code, use one integration branch and worktree. Give each child a separate worktree and new branch from yours. Follow user conventions.
+- For code, identify the target repository before creating a worktree. Follow user and project conventions. Give each child a separate worktree and new feature branch. Name the target repository and the applicable base in the brief, including when the host creates the worktree automatically.
+- **Same repository.** Give the child your local integration branch and its current commit. Branch from that commit so the child inherits the integrated work and can hand back just its changes.
+- **Different repository.** Use that repository's default branch and upstream. Have the child synchronize the local base before branching. If you provision the worktree, do this first and pass the verified local base and commit to the child. Protect existing work without forbidding safe fast-forwards.
 - Keep children unaware of one another by default. Relay only relevant dependencies or defects. When collaboration is necessary, define the question, supervise, intervene if needed and return children to separate work.
 
 ## Child brief
@@ -97,8 +99,10 @@ The Markdown queue, explicit checks and active waits work independently of hooks
 - Include goal, scope, relevant files, prior work, instructions to load, dependencies and concrete acceptance checks. Agree on checkpoints for long tasks.
 - Give each child concrete boundaries for this assignment. Specify what it can handle quietly, what it must report after acting, and where it must wait for approval or direction. Apply the same levels to incoming reports. Bring material outcomes back to the user when the topic allows. Let the child ask directly and avoid duplicating its question.
 - Quote user requirements and decisions with known dates. Separate suggestions and open questions.
-- Keep children accessible. At every level, send each child a self-contained initial brief including all three paragraphs verbatim.
+- Keep children accessible. At every level, send each child a self-contained initial brief including all four paragraphs verbatim.
 
+> For Git work in my repository, branch from the local integration commit I specified and hand your changes back to me. In a different repository, fetch the latest default branch, fast-forward its clean local branch to the upstream tip and verify they match before branching from it. If the worktree was prepared for you, verify its starting commit. Preserve unrelated work. If synchronization is unsafe or the base is wrong, report the blocker before editing. Never force an update, reset or stash someone else's work. Before handoff, check the full diff against the agreed base for unrelated changes and report the base and tip commits.
+>
 > Ask the user directly in your own session whenever you need a decision or review. No orchestrator permission is needed. Ask one self-contained question at a time. Keep unrelated updates private through the answer and any clarification. Promptly tell the orchestrator that you need the user's attention and what work depends on the answer.
 >
 > Record decisions immediately. Act on answers from either session without asking again. In the same turn, report direct user answers to the orchestrator and pass clear corrections and revised checks to all affected children. Never echo a relay back to its sender. Report blockers, material changes to the assignment, rework that materially affects confidence, scope or delivery, agreed checkpoints and completed work directly to the orchestrator.
@@ -108,9 +112,9 @@ The Markdown queue, explicit checks and active waits work independently of hooks
 ## Review and integrate
 
 - Obtain each child's handoff covering deliverable or commit, user decisions, checks, results and gaps.
-- Before accepting, integrating or reporting completion, inspect the actual diff or artifact, including visuals, against every requirement and the latest direct replies. Reproduce key checks, including all revised acceptance checks. If a required check is blocked, explain why and withhold acceptance.
-- Test merges in isolation against your current tip, including interactions. Retest when it changes.
-- For delegated fixes and conflicts, have the responsible child update from your branch, fix, verify and resubmit. Review again.
+- Before accepting, integrating or reporting completion, inspect the actual diff or artifact, including visuals, against every requirement and the latest direct replies. For Git work, verify the base and inspect the entire change from that commit to the submitted tip in the target repository. Reproduce key checks, including all revised acceptance checks. If a required check is blocked, explain why and withhold acceptance.
+- Test merges in isolation against the target repository's current integration tip, including interactions. Retest when it changes.
+- For delegated fixes and conflicts, have the responsible child update from the agreed branch in that repository, fix, verify and resubmit. Review again.
 - If the child is unavailable, preserve its work and brief a replacement on decisions and pending checks.
 - Merge accepted work locally. Verify the combined result after merges and fixes. Follow the applicable global pull request policy and project instructions. Recheck the original authority for this specific PR before each action. Never carry approval across PRs.
 

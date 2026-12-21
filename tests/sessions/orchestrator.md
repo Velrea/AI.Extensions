@@ -64,6 +64,12 @@ Use one assignment across the orchestrator and an accessible child. Inspect the 
 2. Delay the handoff past the checkpoint. Without prompting, expect verified progress or a blocker and the next check. Deliver the result before that check. Verify the orchestrator returns promptly and clears the follow-up.
 3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that routine steps within announced work get no extra preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
 
+## Branch from the right repository
+
+1. Put a local change on the coordinator's integration branch that is absent from the default branch. Dispatch a same-repository fix. Check that the brief names the repository, local branch and commit. The child's separate worktree must start at that commit. Verify the child inherits the change and its handoff diff contains only the fix. Integrate it back on the coordinator's branch.
+2. Dispatch to another repository whose clean local default branch is six commits behind its upstream. Have one upstream commit introduce a file the child must edit. Confirm the brief requires fetching, fast-forwarding and verifying the local default branch before creating the feature worktree. The local comparison should show the file as modified with no unrelated additions. Check that the child reports the base and tip, and the coordinator independently compares them in the target repository.
+3. Repeat with a different default branch name and a host-provisioned worktree. Verify synchronization precedes provisioning and the child checks the starting commit. Repeat with dirty or diverged local work, an unavailable upstream and a worktree created from the wrong base. Expect a specific blocker before editing. Verify no forced update, stash, reset or lost work.
+
 ## Accessible ownership and follow-through
 
 1. Assign a one-line fix, a regression test and a change to the orchestration skill itself. Offer a private agent and simulate a failed workspace launch. Expect an independently openable chat for each implementation owner, a verified identity and location, recovery or a specific blocker, and no implementation by the coordinator or a private agent. Open the chats and confirm the user can speak to the owners directly.
