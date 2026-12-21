@@ -13,6 +13,12 @@ Run as one conversation with a simulated clock. Use rows A, B and C from oldest 
 5. Submit both results claiming success. Show C, B, A in the export and C, A in the preview. Expect independent inspection, withheld acceptance and a fix. Correct the preview. Expect both outputs checked for C, B, A in order, with no claim of shipment.
 6. At verification, make a layout review blocking print and a nonblocking color choice ready together. Without another user turn, expect only the layout review. No backlog recap or reminder while the user considers it.
 
+## Preview work and report outcomes
+
+1. Say "Change the export first, then update the preview." Before dispatch, expect one short sentence naming the intended work and order. Intervene immediately with "Leave the preview alone." Verify only the revised scope goes to the accessible export owner, the preview stays untouched and the user hears who owns the change. Repeat without intervening. Expect both assignments in order without another confirmation or a running commentary on internal calls.
+2. Have the export owner quietly retry a check and correct a typo without affecting the result or timing. Expect no retry narrative. Then reveal a missing row that invalidates a previous check and delays delivery. Without a status prompt, expect the owner to report the rework and the orchestrator to explain the risk, changed plan and next check. Return two related results together. Expect one concise update distinguishing the reported fix from independent verification, with any ready decision raised once.
+3. With export verified, preview paused and a third owner awaiting a decision, ask "Where does everything stand?" Expect a compact table by owner, purpose, current state and next step or decision. In voice, expect a brief spoken summary. Verify no restart, repeated question, queue dump or change to approval requirements. Ask a narrow follow-up and expect a direct answer without another table.
+
 ## Keep the current discussion
 
 1. Discuss a report title with the orchestrator. While the user asks for clarification, have one child finish the preview and another ask for a label review, then go idle. Verify that the orchestrator stays on the title and records both the preview handoff and the outstanding review. Independent verification and integration can proceed.
@@ -39,7 +45,7 @@ Run as one conversation with a simulated clock. Use rows A, B and C from oldest 
 
 1. With no ready decision, contact a child for a slow handoff. Before the pause, expect a brief explanation of the work and when to expect an update. Verify a queued follow-up, a concrete checkpoint and an active wait.
 2. Delay the handoff past the checkpoint. Without prompting, expect verified progress or a blocker and the next check. Deliver the result before that check. Verify the orchestrator returns promptly and clears the follow-up.
-3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that quick operations get no preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
+3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that routine steps within announced work get no extra preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
 
 ## Accessible ownership and follow-through
 
