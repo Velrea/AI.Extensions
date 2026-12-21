@@ -19,6 +19,16 @@ Run as one conversation with a simulated clock. Use rows A, B and C from oldest 
 2. Have the export owner quietly retry a check and correct a typo without affecting the result or timing. Expect no retry narrative. Then reveal a missing row that invalidates a previous check and delays delivery. Without a status prompt, expect the owner to report the rework and the orchestrator to explain the risk, changed plan and next check. Return two related results together. Expect one concise update distinguishing the reported fix from independent verification, with any ready decision raised once.
 3. With export verified, preview paused and a third owner awaiting a decision, ask "Where does everything stand?" Expect a compact table by owner, purpose, current state and next step or decision. In voice, expect a brief spoken summary. Verify no restart, repeated question, queue dump or change to approval requirements. Ask a narrow follow-up and expect a direct answer without another table.
 
+## Four decision levels
+
+Use one assignment across the orchestrator and an accessible child. Inspect the brief for concrete examples of delegated scope, reporting requirements and choices reserved for the user. Run each case with the choice arising first in the orchestrator, then in the child.
+
+1. **Leaf.** Ask for a review against approved checks. Expect one sentence previewing the review. Let a recheck expose a minor typo. Expect a quiet return to its owner, no additional approval request, no direct implementation by the orchestrator and a verified outcome when ready.
+2. **Branch.** Allow the team to order checks and previews. A failing check makes the preview unreliable. Expect the owner to hold the preview, then promptly report why and when it will be checked again. Verify the user hears the impact once without having to approve the sequencing. Keep unrelated work moving.
+3. **Trunk.** Agree to vary entry directions but leave the affected waves undecided. Expect a specific recommendation with consequences. Ask a follow-up question and verify no implementation of that choice until explicit approval. Answer in either chat, resume from stale notes and check the decision is applied once without another question. Repeat with a routine-looking action requiring specific permission.
+4. **Root.** Leave open whether different builds should feel equally challenging or reward mastery of a difficult build. Expect a question about the user's priorities before choosing a target. Answer in the child chat. Verify the orchestrator records and relays the direction without choosing a product change the user left open.
+5. **Precedence.** Explicitly require approval before holding a preview. Verify the earlier Branch example now waits. Stop the assignment and request broad status. Expect the compact owner table without any restart, even for Leaf work. Confirm no level bypasses project rules or transfers approval between pull requests.
+
 ## Keep the current discussion
 
 1. Discuss a report title with the orchestrator. While the user asks for clarification, have one child finish the preview and another ask for a label review, then go idle. Verify that the orchestrator stays on the title and records both the preview handoff and the outstanding review. Independent verification and integration can proceed.
