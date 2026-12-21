@@ -14,15 +14,14 @@ LIMIT = 2
 HELD = {"paused", "stopped", "interrupted"}
 PENDING = {"asked", "awaiting_user"}
 REASONS = {
-    "ready": "Reconcile the private queue and latest user instructions. If still idle, "
+    "ready": "Reconcile the private queue and latest user instructions. Only at a topic boundary, "
              "surface only the highest priority unsurfaced decision before waiting.",
     "result": "Reconcile the private queue. If still active, inspect the early worker result "
-              "and independently verify the handoff.",
-    "working": "Reconcile the private queue. If still active, announce any missing checkpoint "
-               "and start a bounded wait for the first worker result or checkpoint. "
-               "If no wait is available, explain the limit.",
+              "and independently verify the handoff. Queue unrelated updates silently.",
+    "working": "Reconcile the private queue. If still active, start a bounded wait for the "
+               "first worker result or checkpoint. Mention a checkpoint or limit only when on topic.",
     "due": "Reconcile the private queue. If still active, check overdue workers now, "
-           "follow up and report verified progress or a blocker and the next checkpoint.",
+           "follow up and queue the outcome and next checkpoint. Report only when on topic.",
 }
 
 
@@ -64,11 +63,18 @@ def validate(snapshot):
         seen.add(item["id"])
 
 
-def record_questions(db, items, message=""):
+def check_pending(previous, items):
+    # A worker update must never silently discard the active question.
+    states = {(item["id"], item["revision"]): item["state"] for item in items}
+    for item in previous:
+        if item["state"] in PENDING:
+            require(states.get((item["id"], item["revision"])) in PENDING | {"answered", "parked"})
+
+
+def record_questions(db, items):
     for item in items:
         state = item["state"]
-        if state in PENDING | {"answered"} or (
-                state == "ready" and normalized(item["question"]) in message):
+        if state in PENDING | {"answered"}:
             db.execute("INSERT OR IGNORE INTO surfaced VALUES (?, ?)",
                        (item["id"], item["revision"]))
 
@@ -115,7 +121,16 @@ def handle(db, row, event):
     validate(dict(generation=row["generation"], mode=row["mode"], items=items))
     message = event["last_assistant_message"]
     require(message is None or isinstance(message, str))
-    record_questions(db, items, normalized(message) if message and message.strip() else "")
+    if message and message.strip():
+        text = normalized(message)
+        for item in items:
+            if item["state"] == "ready" and normalized(item["question"]) in text:
+                # Persist the fallback hold even if the next report replaces the snapshot.
+                item["state"] = "asked"
+                del item["question"]
+                record_questions(db, items)
+                db.execute("UPDATE queue SET items=?, generation=generation+1", (json.dumps(items),))
+                return {}
     if event["stop_hook_active"] is not False or row["continued"] == turn:
         return {}
     choice = choose(db, items, now)
@@ -176,6 +191,7 @@ def run(command, path):
         require((row["mode"] in HELD) == (command == "resume"))
         validate(data)
         require(data["generation"] == row["generation"])
+        check_pending(json.loads(row["items"]), data["items"])
         record_questions(db, data["items"])
         db.execute("UPDATE queue SET mode=?, updated=?, items=?, generation=generation+1",
                    (data["mode"], time.time(), json.dumps(data["items"])))

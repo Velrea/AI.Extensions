@@ -13,6 +13,8 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[2] / "plugins/sessions/scripts/follow_through.py"
 READY = dict(id="orbit", revision=1, state="ready", priority=1, question="Use early Orbit?")
 WORK = dict(id="preview", revision=1, state="working", priority=2, due=1)
+ENTRANCE = dict(id="entrance", revision=1, state="asked", priority=1)
+RESULT = dict(id="tests", revision=1, state="result", priority=2)
 
 
 class Packaging(unittest.TestCase):
@@ -90,10 +92,40 @@ class FollowThrough(unittest.TestCase):
         self.save(dict(id="orbit", revision=1, priority=1, state="asked"), WORK)
         self.assertEqual(self.hook(), {})
         self.prompt("next")
+        self.save(READY, WORK, reject=True)
+        self.assertEqual(self.hook(), {})
+        self.save(dict(id="orbit", revision=1, priority=1, state="answered"))
         self.save(READY, WORK)
         self.assertEqual(self.hook(), {})
         self.save(dict(READY, revision=2))
         self.assertIn("highest priority", self.hook()["reason"])
+
+    def test_entrance_discussion_holds_simultaneous_test_report(self):
+        self.save(ENTRANCE, WORK, mode="awaiting_user")
+        self.save(RESULT, WORK, READY, reject=True)
+        self.save(RESULT, WORK, READY, ENTRANCE, mode="discussing")
+        self.assertEqual(self.hook(last_assistant_message="Only the first wave."), {})
+        self.prompt("clarification")
+        self.save(RESULT, WORK, READY, ENTRANCE)
+        self.assertEqual(self.hook(), {})
+        self.assertEqual(self.hook(stop_hook_active=True), {})
+        self.assertEqual(self.call("show")["items"], [RESULT, WORK, READY, ENTRANCE])
+        self.prompt("settled")
+        self.save(RESULT, WORK, READY, dict(ENTRANCE, state="answered"))
+        response = self.hook()
+        self.assertIn("position 3", response["reason"])
+        self.assertNotIn("worker result", response["reason"])
+        self.assertEqual(self.hook(), {})
+
+    def test_pending_input_survives_fresh_turn_and_worker_only_save(self):
+        self.save(dict(ENTRANCE, state="awaiting_user"), mode="awaiting_user")
+        self.prompt("follow-up")
+        self.save(RESULT, reject=True)
+        self.save(RESULT, dict(ENTRANCE, revision=2, state="answered"), reject=True)
+        self.assertEqual(self.hook(), {})
+        self.save(RESULT, dict(ENTRANCE, state="parked"))
+        self.assertIn("early worker result", self.hook()["reason"])
+        self.assertEqual(self.hook(stop_hook_active=True), {})
 
     def test_message_backstop_and_direct_answer(self):
         self.save(READY, WORK)
@@ -157,7 +189,9 @@ class FollowThrough(unittest.TestCase):
         self.assertEqual(self.hook()["decision"], "block")
         self.assertEqual(self.hook(stop_hook_active=True, last_assistant_message=READY["question"]), {})
         self.prompt("another")
-        self.save(READY)
+        self.assertEqual(self.call("show")["items"][0]["state"], "asked")
+        self.save(RESULT, reject=True)
+        self.save(READY, reject=True)
         self.assertEqual(self.hook(), {})
 
     def test_unrelated_prompt_and_interruption_cannot_change_queue(self):
