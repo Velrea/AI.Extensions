@@ -19,6 +19,7 @@ ENTRANCE = dict(id="entrance", revision=1, state="asked", priority=1)
 RESULT = dict(id="tests", revision=1, state="result", priority=2)
 PLAYTEST = dict(id="build", topic="playtest", revision=1, state="asked", priority=1)
 REPORT = dict(id="release", topic="integration", revision=1, state="report", priority=2, due=1)
+WAIT = "mcp__codex_app__wait_threads"
 
 
 class Packaging(unittest.TestCase):
@@ -31,8 +32,9 @@ class Packaging(unittest.TestCase):
         self.assertEqual(manifest["extensions"]["com.openai"]["hooks"], "./hooks/hooks.json")
         self.assertFalse((plugin / "hooks.json").exists())
         hooks = json.loads((plugin / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
-        self.assertEqual(set(hooks), {"PostToolUse", "UserPromptSubmit", "Stop", "Interrupt"})
-        self.assertEqual(hooks["PostToolUse"][0]["matcher"], "^(Bash|PowerShell)$")
+        self.assertEqual(set(hooks), {"PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "Interrupt"})
+        self.assertEqual(hooks["PreToolUse"][0]["matcher"], f"^{WAIT}$")
+        self.assertEqual(hooks["PostToolUse"][0]["matcher"], f"^(Bash|PowerShell|{WAIT})$")
         for name, groups in hooks.items():
             group, = groups
             handler, = group["hooks"]
@@ -200,6 +202,17 @@ class FollowThrough(unittest.TestCase):
                 self.assertIn("saved", command("save 5 idle:integration asked:playtest design 1 1 "
                                                "delivered:integration release 1 2"))
                 self.assertEqual(stop(), {})
+                self.assertIn("saved", command("save 6 idle:integration asked:playtest design 1 1 "
+                                               "working:integration job 1 1 1"))
+                signal = event("UserPromptSubmit", prompt="private content")
+                message = signal["additional_context"] if portable else signal["hookSpecificOutput"]["additionalContext"]
+                self.assertIn("no current snapshot", message)
+                self.assertNotIn("private content", message)
+                self.assertIn("no current snapshot", command("checkpoint 8"))
+                self.assertEqual(stop(), {})
+                self.assertIn("saved", command("save 8 idle:integration asked:playtest design 1 1 "
+                                               "result:integration job 1 1"))
+                self.assertIn("inspect returned workers", command("checkpoint 9"))
                 if not portable:
                     self.assertEqual(event("Interrupt"), {})
                     self.assertIn("interrupted", command("show"))
@@ -218,7 +231,13 @@ class FollowThrough(unittest.TestCase):
 
     def prompt(self, turn):
         self.event["turn_id"] = turn
-        self.assertEqual(self.hook(hook_event_name="UserPromptSubmit"), {})
+        result = self.hook(hook_event_name="UserPromptSubmit")
+        if result:
+            self.assertEqual(set(result), {"hookSpecificOutput"})
+            info = result["hookSpecificOutput"]
+            self.assertEqual(info["hookEventName"], "UserPromptSubmit")
+            self.assertIn("no current snapshot", info["additionalContext"])
+        return result
 
     def save(self, *items, mode="idle", command="save", reject=False):
         data = self.call("show")
@@ -431,6 +450,120 @@ class FollowThrough(unittest.TestCase):
         self.prompt("done")
         self.save()
         self.assertEqual(self.hook(), {})
+
+    def test_prompt_then_missing_snapshot_and_recovery(self):
+        self.save(PLAYTEST, dict(WORK, topic="integration"), mode="idle:integration")
+        reminder = self.prompt("switch")
+        self.assertTrue(reminder)
+        self.assertNotIn("playtest", str(reminder))
+        self.assertNotIn("integration", str(reminder))
+        # A Markdown update and a successful standalone command do not update hook state.
+        args = ["save", "2", "idle:integration", "asked:playtest", "build", "1", "1",
+                "report:integration", "release", "1", "1", "1"]
+        proc = self.start(*args)
+        self.assertEqual(proc.communicate(timeout=5), ("", ""))
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(self.call("show")["mode"], "refresh:integration")
+        self.assertIn("no current snapshot", self.send(["checkpoint", "2"]))
+        self.assertEqual(self.hook(last_assistant_message="What about the other choice?"), {})
+        self.assertEqual(self.hook(last_assistant_message=None), {})
+        self.assertEqual(self.hook(last_assistant_message="", stop_hook_active=True), {})
+        self.assertEqual(self.hook(last_assistant_message="", turn_id="one"), {})
+        response = self.hook(last_assistant_message="")
+        self.assertIn("Private reconciliation only", response["reason"])
+        self.assertNotIn("position", response["reason"])
+        self.assertEqual(self.hook(last_assistant_message=""), {})
+        self.assertIn("generation 2", self.send(["show"]))
+        self.assertIn("saved at generation 3", self.send(args))
+        self.assertEqual(self.hook(), {})
+        self.assertTrue(self.prompt("next"))
+        self.save(PLAYTEST, REPORT, mode="idle:integration")
+        self.assertIn("material update", self.hook()["reason"])
+
+    def test_no_refresh_for_unbound_inactive_held_stale_or_answer_pending(self):
+        self.assertEqual(self.prompt("only-show"), {})
+        work = dict(WORK, topic="integration")
+        for mode in ("inactive", "discussing:integration", "speaking:integration",
+                     "awaiting_user:integration", "idle:unrelated"):
+            self.save(work, mode=mode)
+            self.assertEqual(self.prompt(mode), {})
+            self.assertEqual(self.hook(last_assistant_message=""), {})
+            self.assertEqual(self.hook(hook_event_name="PreToolUse", tool_name=WAIT), {})
+        self.save(PLAYTEST, dict(work, topic="playtest"), mode="idle:playtest")
+        self.assertEqual(self.prompt("pending"), {})
+        self.save(PLAYTEST, work, mode="idle:integration")
+        with sqlite3.connect(self.db) as db:
+            db.execute("UPDATE queue SET updated=0")
+        db.close()
+        self.assertEqual(self.prompt("stale"), {})
+        for hold in ("pause", "stop", "Interrupt"):
+            self.save(PLAYTEST, work, mode="idle:integration",
+                      command="save" if hold == "pause" else "resume")
+            self.assertTrue(self.prompt("before-" + hold))
+            if hold == "Interrupt":
+                self.hook(hook_event_name=hold)
+            else:
+                self.send([hold])
+            self.assertEqual(self.prompt(hold), {})
+            self.assertIn("hold", self.send(["checkpoint", str(self.call("show")["generation"])]))
+            self.assertEqual(self.hook(last_assistant_message=""), {})
+            self.assertEqual(self.hook(hook_event_name="PreToolUse", tool_name=WAIT), {})
+
+    def test_wait_return_before_any_stop_requires_reconciliation(self):
+        pre = dict(hook_event_name="PreToolUse", tool_name=WAIT)
+        future = dict(WORK, topic="integration", due=int(time.time()) + 120)
+        focus = "idle:integration"
+        self.save(PLAYTEST, future, mode=focus)
+        self.assertIn("checkpoint checked", self.send(["checkpoint", "1"]))
+        self.assertEqual(self.hook(**pre), {})
+        # No Stop. A real wait can return on a result, attention or timeout.
+        output = self.hook(hook_event_name="PostToolUse", tool_name=WAIT, tool_response="untrusted worker")
+        self.assertIn("worker wait returned", str(output))
+        self.assertNotIn("untrusted", str(output))
+        self.assertEqual(self.call("show")["mode"], "refresh:integration")
+        self.assertEqual(self.hook(hook_event_name="PreToolUse", tool_name="other"), {})
+        self.assertEqual(self.hook(**pre)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(self.hook(**pre), {})
+        self.send(["checkpoint", "1"], reject=True)
+        self.save(PLAYTEST, dict(RESULT, topic="integration"), mode=focus)
+        self.assertIn("inspect returned workers", self.send(["checkpoint", "3"]))
+        self.save(PLAYTEST, REPORT, future, mode=focus)
+        self.assertIn("material update", self.send(["checkpoint", "4"]))
+        self.assertIn("material update", self.hook(**pre)["hookSpecificOutput"]["permissionDecisionReason"])
+        self.save(PLAYTEST, dict(RESULT, id="release", topic="integration", state="delivered"),
+                  future, mode=focus)
+        self.assertIn("checkpoint checked", self.send(["checkpoint", "5"]))
+        self.assertEqual(self.hook(**pre), {})
+        self.assertEqual(self.hook(), {})
+
+    def test_wait_requires_current_checkpoint_and_rechecks_due_items(self):
+        pre = dict(hook_event_name="PreToolUse", tool_name=WAIT)
+        work = dict(WORK, topic="integration", due=int(time.time()) + 120)
+        for generation in ("1", "2"):
+            self.save(work, mode="idle:integration")
+            self.assertIn("Missing checkpoint", str(self.hook(**pre)))
+            self.assertIn("pending work", self.send(["checkpoint", generation]))
+            self.assertEqual(self.hook(**pre), {})
+        self.save(dict(work, due=1), mode="idle:integration")
+        self.assertIn("overdue", self.send(["checkpoint", "3"]))
+        self.assertIn("overdue", str(self.hook(**pre)))
+        self.save(dict(REPORT, due=int(time.time()) + 120), mode="idle:integration")
+        self.assertIn("No outstanding worker", self.send(["checkpoint", "4"]))
+
+    def test_bounded_wait_checks_and_invalidation_across_saves(self):
+        for i in range(4):
+            # Open a new turn. A prior repair already consumed its own turn's opening.
+            self.assertEqual(self.prompt(f"work-{i}"), {})
+            self.save(dict(REPORT, due=i + 1), mode="idle:integration")
+            check = dict(hook_event_name="PreToolUse", tool_name=WAIT)
+            self.assertEqual(bool(self.hook(**check)), i < 2)
+            self.assertEqual(self.hook(**check), {})
+            self.assertTrue(self.prompt(str(i)))
+            self.assertEqual(bool(self.hook(last_assistant_message="")), i < 2)
+            self.assertEqual(self.hook(last_assistant_message=""), {})
+        self.assertEqual(self.prompt("no-save"), {})
+        self.assertEqual(self.hook(last_assistant_message=""), {})
+        self.assertIn("inactive", self.send(["checkpoint", str(self.call("show")["generation"])]))
 
     def test_missed_checkpoint_before_future_wait(self):
         self.save(dict(WORK, id="future", priority=0, due=int(time.time()) + 600), WORK)

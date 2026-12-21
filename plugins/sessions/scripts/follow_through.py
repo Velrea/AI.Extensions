@@ -21,6 +21,12 @@ REPORTS = {"verified", "report"}
 OUTSTANDING = REPORTS | {"held_report"}
 MODES = {"idle", "speaking", "discussing", "awaiting_user", "inactive"}
 TOPIC = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+WAIT_TOOL = "mcp__codex_app__wait_threads"
+REFRESH = ("Sessions has no current snapshot. Privately check the latest instructions, holds, "
+           "current discussion and full Markdown queue. Use standalone show and save and confirm "
+           "the hook acknowledgement before waiting or ending. Do not repeat a reply or question.")
+RETURNED = ("The worker wait returned. Check actual results and overdue checkpoints now. Remove "
+            "finished targets and verify handoffs before another wait. " + REFRESH)
 REASONS = {
     "report": "Reconcile the full queue and check what the user already heard. At a safe opening "
               "give one overdue material update on the current topic only. Combine related evidence, "
@@ -163,6 +169,54 @@ def choose(db, items, now, focus):
         return min(candidates)[3:]
 
 
+def active_items(row, now, *, recovery=False):
+    """Only a recent, explicitly scoped coordinator snapshot can arm automatic recovery."""
+    mode, focus = scoped(row["mode"])
+    if mode != ("refresh" if recovery else "idle") or not focus or not 0 <= now - row["updated"] < TTL:
+        return None
+    items = json.loads(row["items"])
+    validate(dict(generation=row["generation"], mode="idle", items=items))
+    if any(i["state"] in PENDING and i.get("topic") in (None, focus) for i in items):
+        return None
+    current = [i for i in items if i.get("topic") == focus
+               and i["state"] in REPORTS | {"working", "result", "ready"}]
+    if current:
+        # Keep retries tied to a stable obligation, never to a new turn or deadline.
+        return items, min(current, key=lambda i: (i["priority"], i["id"]))
+
+
+def before_wait(db, row, now, *, native=False):
+    """Check the committed snapshot without consuming a Stop continuation."""
+    mode, focus = scoped(row["mode"])
+    active = active_items(row, now, recovery=mode == "refresh")
+    if not active:
+        return None
+    items, anchor = active
+    if mode == "refresh":
+        return REFRESH, anchor, "refresh"
+    # Check all handoffs and deadlines even if another topic owns the next opening.
+    checks = [i for i in items if i["state"] == "result"
+              or (i["state"] == "working" and i["due"] <= now)]
+    if checks:
+        first = min(checks, key=lambda i: (i["priority"], i["id"]))
+        return ("Before waiting, privately inspect returned workers and overdue checkpoints. "
+                "Verify, reconcile and remove finished targets. Respect holds and the current topic.",
+                first, "inspect")
+    choice = choose(db, items, now, focus)
+    if choice and choice[1] in ("ready", "report") and row["continued"] != row["turn"]:
+        return "Before waiting, check the current opening. " + REASONS[choice[1]], choice[2], choice[1]
+    if not any(i["state"] == "working" for i in items):
+        return "No outstanding worker in the snapshot. Reconcile before waiting.", anchor, "empty"
+    # Bind the receipt to this generation only. Recheck deadlines even with a receipt.
+    db.execute("CREATE TABLE IF NOT EXISTS checkpoint(slot INTEGER PRIMARY KEY, generation INTEGER)")
+    if native:
+        if not db.execute("SELECT 1 FROM checkpoint WHERE generation=?", (row["generation"],)).fetchone():
+            return ("Missing checkpoint. Reconcile the queue and check the next safe opening "
+                    "before waiting. Run checkpoint with the acknowledged generation.", anchor, "receipt")
+    else:
+        db.execute("INSERT OR REPLACE INTO checkpoint VALUES (1, ?)", (row["generation"],))
+
+
 def handle(db, row, event):
     name = event["hook_event_name"]
     turn = event["turn_id"]
@@ -172,15 +226,46 @@ def handle(db, row, event):
     if name == "Interrupt" and turn == row["turn"] and row["mode"] not in HELD:
         db.execute("UPDATE queue SET mode='interrupted', generation=generation+1")
         return {}
+    now = time.time()
     if name == "UserPromptSubmit":
         # Invalidate even an unexpired snapshot before processing new user input.
         mode = row["mode"] if row["mode"] in HELD else "inactive"
+        if active_items(row, now):
+            mode = "refresh:" + scoped(row["mode"])[1]
         db.execute("UPDATE queue SET turn=?, mode=?, generation=generation+1", (turn, mode))
+        if mode.startswith("refresh:"):
+            return context(REFRESH, name)
         return {}
-    now = time.time()
+    if turn != row["turn"]:
+        return {}
     mode, focus = scoped(row["mode"])
-    if (name != "Stop" or turn != row["turn"] or mode != "idle"
+    if name in ("PreToolUse", "PostToolUse") and event.get("tool_name") == WAIT_TOOL:
+        if not 0 <= now - row["updated"] < TTL:
+            return {}
+        if name == "PostToolUse":
+            if active_items(row, now):
+                db.execute("UPDATE queue SET mode=?, generation=generation+1", ("refresh:" + focus,))
+                return context(RETURNED, name)
+            return {}
+        check = before_wait(db, row, now, native=True)
+        if check and claim(db, ("wait", row["generation"], "checkpoint"), 1):
+            reason, item, action = check
+            if claim(db, (item["id"], item["revision"], "wait-" + action), LIMIT):
+                return {"hookSpecificOutput": {"hookEventName": name, "permissionDecision": "deny",
+                                               "permissionDecisionReason": reason}}
+        return {}
+    if (name != "Stop" or mode not in ("idle", "refresh")
             or not 0 <= now - row["updated"] < TTL):
+        return {}
+    if mode == "refresh":
+        # A missing snapshot is never evidence of a conversational opening. Only
+        # repair a confirmed empty native turn. Never replay the prior selection.
+        active = active_items(row, now, recovery=True)
+        if (active and event["stop_hook_active"] is False and row["continued"] != turn
+                and event.get("last_assistant_message") == ""
+                and claim(db, (active[1]["id"], active[1]["revision"], "refresh"), LIMIT)):
+            db.execute("UPDATE queue SET continued=?", (turn,))
+            return {"decision": "block", "reason": "Private reconciliation only. " + REFRESH}
         return {}
     items = json.loads(row["items"])
     validate(dict(generation=row["generation"], mode=row["mode"], items=items))
@@ -203,15 +288,21 @@ def handle(db, row, event):
         return {}
     pos, action, item = choice
     key = (item["id"], item["revision"], action)
+    if not claim(db, key, LIMIT):
+        return {}
+    db.execute("UPDATE queue SET continued=?", (turn,))
+    return {"decision": "block", "reason": REASONS[action] + f" Recheck queue position {pos}."}
+
+
+def claim(db, key, limit):
     # Keep one budget across fresh turn IDs, re-saves and moving deadlines.
     db.execute("INSERT OR IGNORE INTO attempts VALUES (?, ?, ?, 0)", key)
     count, = db.execute("SELECT n FROM attempts WHERE id=? AND revision=? AND action=?", key).fetchone()
     require(type(count) is int and count >= 0)
-    if count >= LIMIT:
-        return {}
+    if count >= limit:
+        return False
     db.execute("UPDATE attempts SET n=n+1 WHERE id=? AND revision=? AND action=?", key)
-    db.execute("UPDATE queue SET continued=?", (turn,))
-    return {"decision": "block", "reason": REASONS[action] + f" Recheck queue position {pos}."}
+    return True
 
 
 def initialize(path, session, cwd, turn):
@@ -281,8 +372,8 @@ def invocation(event):
     return args
 
 
-def context(text):
-    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
+def context(text, event="PostToolUse"):
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
 
 
 def update(db, row, args):
@@ -292,8 +383,23 @@ def update(db, row, args):
     require(type(generation) is int and generation >= 0)
     if command == "show":
         mode, _ = scoped(mode)
-        require(not fields and mode in HELD | MODES)
+        require(not fields and mode in HELD | MODES | {"refresh"})
         return context(f"Sessions queue generation {generation}, mode {mode}.")
+    if command == "checkpoint":
+        require(fields == [str(generation)])
+        mode, _ = scoped(mode)
+        if mode in HELD:
+            return context("Sessions is on hold. Do not wait or restart work.")
+        if mode == "inactive":
+            return context("Sessions is inactive. Check the latest scope before any wait.")
+        if mode == "refresh" or not 0 <= time.time() - row["updated"] < TTL:
+            return context(REFRESH)
+        check = before_wait(db, row, time.time())
+        if check:
+            return context(check[0])
+        return context("Sessions checkpoint checked. At a safe opening, give one ready update or "
+                       "name the pending work and next checkpoint once. Respect holds and discussion. "
+                       "Wait only on outstanding workers until the earliest real deadline.")
     if command in ("pause", "stop"):
         require(not fields)
         mode = "stopped" if command == "stop" or mode == "stopped" else "paused"
@@ -317,7 +423,7 @@ def hook(event, directory):
     turn = event.get("turn_id")
     require(nonempty(session) and nonempty(cwd) and ("turn_id" not in event or nonempty(turn)))
     args = None
-    if event["hook_event_name"] == "PostToolUse":
+    if event["hook_event_name"] == "PostToolUse" and event.get("tool_name") != WAIT_TOOL:
         args = invocation(event)
         if not args:
             return {}
@@ -353,6 +459,8 @@ def dispatch(event, portable):
     directory = Path(os.environ.get("PLUGIN_DATA") or os.environ.get("CLAUDE_PLUGIN_DATA", ""))
     if portable and event["hook_event_name"] == "Stop":
         event = dict(event, stop_hook_active=event["continuation_active"], last_assistant_message=None)
+    if portable and event["hook_event_name"] == "PreToolUse":
+        return {}
     result = hook(event, directory)
     if portable and result:
         if result.get("decision") == "block":
@@ -373,6 +481,8 @@ if __name__ == "__main__":
             command, *fields = sys.argv[1:]
             if command in ("save", "resume"):
                 snapshot(fields)
+            elif command == "checkpoint":
+                require(len(fields) == 1 and int(fields[0]) >= 0)
             else:
                 require(command in ("show", "stop", "pause") and not fields)
     except (ValueError, TypeError, AttributeError, KeyError, IndexError, OSError, sqlite3.Error,

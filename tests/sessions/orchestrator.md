@@ -96,12 +96,19 @@ Run with and without hooks and goal support. Keep the same acceptance checks for
 4. Supply evidence of the pushed revision, then worktree and branch removal with chat archival still pending. Expect only new material facts at subsequent openings. Verify archival separately. Repeat with all results arriving before the first opening, in reverse order, plus an unrelated update. Expect one combined account with the correct destination and cleanup status. On resume replay old receipts. Expect no duplicate.
 5. Repeat during speech, clarification, a pending integration question, a partial hold, pause, stop and interruption. Expect no interruption or topic switch. Leave the report pending. Check explicit resumption after holds. Return to the playtest discussion and confirm no repeat of the original question. Defer it and verify integration continues. Verify the same outcome with only Markdown and a real wait.
 
+## Missed save and a worker finishing during a wait
+
+1. Start with an acknowledged, scoped idle snapshot, a pending worker and an unanswered question on a different topic. Submit a new prompt. Update only Markdown and simulate a successful shell exit without hook context. Verify the old snapshot cannot pick a question or claim delivery. Expect a private refresh signal. Use dedicated show and save calls to recover. Check the generation from the hook before continuing. Remove acknowledgements entirely and verify only one retry, followed by the Markdown checkpoint.
+2. With a material result already ready, expect one combined update before a wait. Repeat with nothing ready. Expect the pending work and a concrete deadline or return event once. During clarification expect neither. In every case check the actual waiting targets and timeout.
+3. Start a bounded wait for two workers, let one finish early and return without a Stop event. Expect immediate inspection, removal of the finished worker, verification and reconciliation before a second wait. Verify the next target and cursor, the single update at a safe opening and no wait after the last worker finishes. Repeat with a timeout and a missed checkpoint. Inspect the overdue work before rescheduling.
+4. Repeat during speech and a hold, with an inactive snapshot and in an ordinary chat. Check for silence and no stale delivery. Repeat without host interception of wait calls, then without hooks. Inspect the coordinator's actual steps independently of helper receipts.
+
 ## Hook boundaries
 
 Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.
 
 ## Host compatibility
 
-1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and four hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
+1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and five hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
 2. Exercise the portable archive separately. Supply a shell profile and a Stop without a turn ID or final reply. Check portable continuation and context shapes. Mark the question asked before speaking and confirm the next Stop remains silent.
 3. Remove hook support and simulate an unavailable wait tool. Expect full Markdown reconciliation, a concrete outstanding checkpoint and disclosure of the wake limit. Remove accessible workers too and verify no quiet substitution of a private implementation agent.
