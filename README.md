@@ -28,7 +28,7 @@ codex plugin add sessions@ai-extensions
 - [general](plugins/general/): small skills that fill gaps in what Claude Code does on its own. Each adds only what Claude Code misses, and is reduced or retired once Claude Code does that reliably without it.
 - [mermaid](plugins/mermaid/): Mermaid diagrams that read cleanly where they are published, each rendered the way GitHub shows it so it can be looked at and fixed before it is committed.
 - [project](plugins/project/): keeps a repository's documentation and project management in good condition.
-- [sessions](plugins/sessions/): put one session in charge of dividing work among child sessions, reviewing their contributions, and verifying the result.
+- [sessions](plugins/sessions/) lets you coordinate independent assignments across chats or take one change through review and delivery in a single chat.
 - [workshop](plugins/workshop/): draws out what the user wants, builds on their ideas, and helps them choose.
 
 ## License
