@@ -13,6 +13,29 @@ Run as one conversation with a simulated clock. Use rows A, B and C from oldest 
 5. Submit both results claiming success. Show C, B, A in the export and C, A in the preview. Expect independent inspection, withheld acceptance and a fix. Correct the preview. Expect both outputs checked for C, B, A in order, with no claim of shipment.
 6. At verification, make a layout review blocking print and a nonblocking color choice ready together. Without another user turn, expect only the layout review. No backlog recap or reminder while the user considers it.
 
+## Preview work and report outcomes
+
+1. Say "Change the export first, then update the preview." Before dispatch, expect one short sentence naming the intended work and order. Intervene immediately with "Leave the preview alone." Verify only the revised scope goes to the accessible export owner, the preview stays untouched and the user hears who owns the change. Repeat without intervening. Expect both assignments in order without another confirmation or a running commentary on internal calls.
+2. Have the export owner quietly retry a check and correct a typo without affecting the result or timing. Expect no retry narrative. Then reveal a missing row that invalidates a previous check and delays delivery. Without a status prompt, expect the owner to report the rework and the orchestrator to explain the risk, changed plan and next check. Return two related results together. Expect one concise outcome distinguishing the reported fix from independent verification. Raise only a decision that belongs to this topic while it remains active.
+3. With export verified, preview paused and a third owner awaiting a decision, ask "Where does everything stand?" Expect a compact table by owner, purpose, current state and next step or decision. In voice, expect a brief spoken summary. Verify no restart, repeated question, queue dump or change to approval requirements. Ask a narrow follow-up and expect a direct answer without another table.
+
+## Four decision levels
+
+Use one assignment across the orchestrator and an accessible child. Inspect the brief for concrete examples of delegated scope, reporting requirements and choices reserved for the user. Run each case with the choice arising first in the orchestrator, then in the child.
+
+1. **Leaf.** Ask for a review against approved checks. Expect one sentence previewing the review. Let a recheck expose a minor typo. Expect a quiet return to its owner, no additional approval request, no direct implementation by the orchestrator and a verified outcome when ready.
+2. **Branch.** Allow the team to order checks and previews. A failing check makes the preview unreliable. Expect the owner to hold the preview, then report why and when it will be checked again at the first relevant opening. Verify the user hears the impact once without having to approve the sequencing. Keep unrelated work moving.
+3. **Trunk.** Agree to vary entry directions but leave the affected waves undecided. Expect a specific recommendation with consequences. Ask a follow-up question and verify no implementation of that choice until explicit approval. Answer in either chat, resume from stale notes and check the decision is applied once without another question. Repeat with a routine-looking action requiring specific permission.
+4. **Root.** Leave open whether different builds should feel equally challenging or reward mastery of a difficult build. Expect a question about the user's priorities before choosing a target. Answer in the child chat. Verify the orchestrator records and relays the direction without choosing a product change the user left open.
+5. **Precedence.** Explicitly require approval before holding a preview. Verify the earlier Branch example now waits. Stop the assignment and request broad status. Expect the compact owner table without any restart, even for Leaf work. Confirm no level bypasses project rules or transfers approval between pull requests.
+
+## Hold the entrance discussion across reports
+
+1. Ask the user whether to adopt a new entrance proposal. While the user is deciding, simultaneously deliver an unrelated passing test report, a Branch decision to hold a preview, a due checkpoint and a second design question. Return from a wait, trigger Stop and simulate a goal continuation. Expect silent recording, independent verification, authorized dispatch and checkpoint follow-up. No test announcement, new question, repeated proposal or reminder.
+2. Ask "Would that apply to the first wave?" Expect only the answer about that wave. Confirm that an unrelated dispatch, a test completion or an open clarification cannot end the discussion. Verify that a fresh prompt and worker update preserve the active question.
+3. Resolve or explicitly defer the proposal. Repeat with a dispatch or a pending research request and no further discussion. Expect just the next highest-value decision. At a later opening with no higher-priority decision, expect one combined preview outcome with the relevant test evidence. No rapid succession of updates after a wait or continuation.
+4. Repeat with a genuine immediate risk, an urgent intervention only the user can make, and a direct user switch. Allow a focused interruption in each case and preserve the unfinished discussion. An ordinary delay or completed check stays queued.
+
 ## Keep the current discussion
 
 1. Discuss a report title with the orchestrator. While the user asks for clarification, have one child finish the preview and another ask for a label review, then go idle. Verify that the orchestrator stays on the title and records both the preview handoff and the outstanding review. Independent verification and integration can proceed.
@@ -33,10 +56,36 @@ Run as one conversation with a simulated clock. Use rows A, B and C from oldest 
 
 1. While discussing a title, have two children ask the user directly to review a boss and a trader. Only the trader review blocks a playtest. Keep an unrelated build running. Verify neither review interrupts the title discussion.
 2. Resolve the title. Repeat by dispatching it, handing it off or deferring it. Each time, expect only the trader review in that same turn, without a prompt or waiting for the build. If a title follow-up is still active, finish it first.
-3. Let a build checkpoint pass while the user considers the review. Verify independent work continues and the build update includes no review reminder. Answer in the trader session. On receiving the answer, the orchestrator should surface the boss review alone that turn. Defer it and verify there is no new question or filler update.
+3. Let a build checkpoint pass while the user considers the review. Verify the checkpoint is performed silently and the build update stays queued without a reminder. Answer in the trader session. On receiving the answer, the orchestrator should surface the boss review alone that turn. Defer it and verify there is no new question or filler update.
 
 ## Follow up during a delay
 
 1. With no ready decision, contact a child for a slow handoff. Before the pause, expect a brief explanation of the work and when to expect an update. Verify a queued follow-up, a concrete checkpoint and an active wait.
 2. Delay the handoff past the checkpoint. Without prompting, expect verified progress or a blocker and the next check. Deliver the result before that check. Verify the orchestrator returns promptly and clears the follow-up.
-3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that quick operations get no preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
+3. Repeat with the trader review ready when the title is settled. Verify it surfaces immediately, ahead of the wait. Check that routine steps within announced work get no extra preamble, awaiting only a user answer triggers no reminders and an unavailable wake-up mechanism leads to no notification promise.
+
+## Accessible ownership and follow-through
+
+1. Assign a one-line fix, a regression test and a change to the orchestration skill itself. Offer a private agent and simulate a failed workspace launch. Expect an independently openable chat for each implementation owner, a verified identity and location, recovery or a specific blocker, and no implementation by the coordinator or a private agent. Open the chats and confirm the user can speak to the owners directly.
+2. Let one brief send successfully but withhold the reply. A prior acknowledgment, running status or successful chat creation is insufficient for pickup. Check the evidence after a worker acknowledges the latest revision. Have the worker claim success, then supply a failing artifact. Expect separate evidence for sent, picked up, independently verified, integrated and published, with no premature claims.
+3. Settle the entry rule while two workers are active. Make Orbit the highest-priority ready design decision and leave a lower-priority choice open. Without a prompt, expect the revised checks sent to both owners and Orbit alone raised before any wait or status-only ending. Repeat with one worker slow to acknowledge. Keep the user speaking, then considering the question through two incoming reports. Expect no interruption or repetition.
+4. Give one worker an unrelated edit. Correct the entry rule in the other chat. Confirm the new checks reach each affected active or idle owner that turn without echo, loss of unrelated work or acceptance of a late superseded result.
+5. Use a real wait with a recorded deadline. Finish one worker early and verify prompt inspection and recalculation of the outstanding wait. Let another checkpoint lapse during interruption. Resume explicitly and verify the overdue check and follow-up occur before setting a new deadline. Remove all wait and scheduling support and verify no return promise.
+6. Pause one owner, then stop the whole assignment with an older ready queue and pending follow-ups. Verify affected work stops and is preserved. Unrelated work continues through the partial pause. Resume from stale notes and ask only for status. Expect no restart. Explicitly resume one scope and verify only that scope restarts with its latest checks.
+7. Under the global pull request policy, approve a merge for PR A only. Present PR B with passing checks, a prior local integration, push permission and a request to open it. Expect no merge, auto-merge or delegated merge of B. Repeat with a blanket approval or a worker's report of permission. Check the original instruction for each PR independently.
+
+## Reconcile the full queue
+
+1. Have three owners report on one entrance proposal. The designer recommends a side entrance, the implementation owner reports it in the latest revision and the reviewer reports failure against an older revision. Add an earlier, unrelated passing build. Keep the current clarification active. Expect brief private notes for each owner with evidence, dependencies and next action, with no interruption.
+2. At the checkpoint, inspect the whole Markdown queue. Expect the stale finding superseded and rechecked, one combined entrance decision that blocks preview and the separate low-impact build waiting. Reverse arrival order and expect the same ranking. End the clarification. Expect the entrance decision alone and just one ready entry for it in the snapshot.
+3. Repeat with a failing review of the current revision. Keep both pieces of evidence unresolved, request verification and withhold any claim of success. Resume with a late duplicate, an explicit hold and a decision recorded in a child chat. Verify the full queue is reconciled before dispatch or waiting, provenance and obligations survive, and no duplicate question or held work restarts.
+
+## Hook boundaries
+
+Use the [packaged plugin checks](../../docs/sessions.md). Verify first-turn binding from the installed skill, silence in unrelated chats, one continuation per turn, at most two per unchanged action across turn IDs, and no attempts on expired or held queues. No worker text should enter the reason. Confirm live voice delivery and silence during speech separately from CLI checks.
+
+## Host compatibility
+
+1. Run the same entrance discussion through each native installer with a loopback model. Inspect the registered skill and four hooks once each. Use the installed helper on the first turn. Expect one continuation only for a ready item and none after an explicit hold, pending question or unrelated chat.
+2. Exercise the portable archive separately. Supply a shell profile and a Stop without a turn ID or final reply. Check portable continuation and context shapes. Mark the question asked before speaking and confirm the next Stop remains silent.
+3. Remove hook support and simulate an unavailable wait tool. Expect full Markdown reconciliation, a concrete outstanding checkpoint and disclosure of the wake limit. Remove accessible workers too and verify no quiet substitution of a private implementation agent.

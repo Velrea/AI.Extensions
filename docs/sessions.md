@@ -1,0 +1,61 @@
+# Sessions follow-through
+
+The shared skill keeps the full private Markdown queue, checks accessible worker chats and uses real waits. Hooks catch a missed action before a reply ends. They require Python 3.10+ with SQLite, shell access and the host's normal plugin and hook permissions. Neither native installation needs a project hook file.
+
+| Host | Discovery | Behavior |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/plugins/manifest-reference) | The marketplace installs the plugin and loads `hooks/hooks.json` automatically. The Claude manifest never repeats it. | [Native hooks](https://code.claude.com/docs/en/hooks) use the plugin's data directory. Interrupt requires Claude Code 2.1.335 or newer. |
+| [Codex](https://developers.openai.com/plugins/build/plugins) | The root 1.0 manifest points its OpenAI extension at that same file once. | Review all four [hooks](https://learn.chatgpt.com/docs/hooks) in **Review hooks** or `/hooks`. Changed plugin contents can require renewed trust. |
+| [Agent Plugins 1.1](https://agent-plugins.org/specification) | The portable build pairs a 1.1 manifest with root `hooks.json`. | Uses portable context and continuation responses. There is no portable Interrupt event or guaranteed final message text. |
+| Other skill hosts | Load the orchestrator skill with the client's supported mechanism. | Use Markdown, manual reconciliation by the orchestrator and supported waits. Without a continuation hook, missed actions must be caught before ending or on resume. |
+
+The native hook command uses Python 3 on Unix and `python` on Windows, including PowerShell and Git Bash. Hooks receive plugin data paths from the host. Users never need to manage the database. Disable through the host's plugin or hook controls. Session controls vary by client. If user-accessible worker chats are unavailable, report the dispatch limit and keep coordinating existing work. Never substitute private agents for implementation.
+
+## Portable release
+
+Run `python scripts/package_sessions.py sessions.zip` at the repository root to build an archive for a compatible installer. Choose a fresh output name. The exporter packages the same skill and helper with only the portable registrations. It requires `python3` on the target PATH and a client exposing the shell tool profile or compatible shell event fields. Do not install both editions in one host.
+
+The native marketplace package keeps the 1.0 manifest because Codex CLI 0.177.4 rejects 1.1, even with a compatibility overlay. Agent Plugins 1.1 requires its manifest and hook schema versions to match. Separate packaging avoids conflicting registrations and conflicting interpretations of Stop.
+
+## From the first turn
+
+1. The orchestrator records each owner's evidence, dependencies and next action in private Markdown. It rereads the entire queue before dispatch, at checkpoints, on material changes or resume, and before surfacing anything or waiting. It groups reports by decision and ranks them by readiness, blockers and impact. Superseded reports drop out. Conflicts stay unresolved until checked. Holds and decision history survive.
+2. The skill runs the installed helper's `show` command. PostToolUse recognizes a direct invocation of that exact installed path and uses the host event's session and working directory to initialize a private queue on the first turn. Only this call creates state. The shell command validates arguments locally without writing files. Other commands and unrelated chats receive no follow-up.
+3. The skill saves its reconciled snapshot. The hook confirms the generation through context. Shell history can include command arguments, so use short safe identifiers and omit secrets and raw reports. With no acknowledgement, the orchestrator continues with Markdown and active waits.
+4. UserPromptSubmit invalidates the prior snapshot. Hosts without turn IDs use a local turn identifier renewed on each prompt. Interrupt holds the queue where supported. Stop only considers an idle, fresh snapshot. Native handlers request continuation with `block`, portable handlers with `continue`. Both emit the same fixed reason without queue text. The orchestrator records explicit holds and requires user resumption on every host.
+
+## What wakes the conversation
+
+The orchestrator should call a real wait on the open worker chats, bounded by the next checkpoint. Wait on outstanding chats together when possible, using their latest cursors and a timeout no later than the earliest checkpoint. On the first return, inspect the chat and deliverable, update the queue and recompute the remaining time. On timeout check for a missed handoff and follow up. An authorized scheduler with a confirmed job can cover a gap. If neither is available, record the outstanding check and disclose the limit when on topic.
+
+A Stop hook can ask the model to continue the current turn. It cannot schedule a future turn, observe a worker finishing, hear speech, or guarantee audio delivery. It never sleeps or talks to workers. The orchestrator records worker results as they arrive. A continuation requests a fresh check, with a fixed reason and a position in the snapshot. It conveys no user instruction, authorization or queue content.
+
+## Keep the current topic
+
+While a question or clarification is active, answer only that question. Continue authorized dispatch, verification and checkpoint checks privately. Queue unrelated results and Branch reports. Only an immediate risk, urgent need for the user to intervene or a direct user change of topic warrants an interruption. A wait returning, a worker report, Stop or a goal continuation cannot by itself change the subject.
+
+Once the topic is resolved, explicitly deferred, dispatched or awaiting research with no discussion pending, choose one high-value item. Combine related results into a single outcome and keep other items queued. Preview a new directive once and keep routine steps quiet.
+
+## Offline checks
+
+Run `python -B -m unittest discover -s tests/sessions -v` at the repository root. The tests use fresh processes, disposable databases and synthetic events. No host configuration, network or microphone is required. Run the [conversation checks](../tests/sessions/orchestrator.md) separately.
+
+## Packaged plugin checks
+
+Use disposable configuration directories and projects, mock credentials and loopback model endpoints only. Check each package through its actual loader.
+
+- With an empty `CLAUDE_CONFIG_DIR`, validate the source with `claude plugin validate plugins/sessions`. Add the local checkout with `claude plugin marketplace add <checkout>`, run `claude plugin install sessions@ai-extensions` and inspect `claude plugin details sessions@ai-extensions`. Use the path from the loaded skill. A local marketplace can load directly from the source.
+- With an empty `CODEX_HOME`, add the local checkout with `codex plugin marketplace add <checkout>` and install with `codex plugin add sessions@ai-extensions --json`. Inspect the plugin source in the hook list. Verify that the installed copy includes the skill, command script and hook file. Use a path with spaces. Check the registered plugin source and review the exact four definitions before enabling them in the test home. Keep the user's configuration and cache untouched.
+- On hosts requiring separate hook review, with hooks untrusted, exercise `show` and check that no queue or continuation appears. After review, run an unrelated chat and check again.
+- Have the mock request the installed skill's `show` and `save` commands through the real shell tool on the first turn. Confirm generation zero then one. Include one ready decision and return only a status reply. Check for exactly one fixed continuation followed by a quiet Stop. Confirm the feedback contains no question or report text.
+- Repeat with pending input and an unrelated result, then with an explicit stop. Each must finish without a continuation. Recheck a separate chat against the same project. Verify distinct queue files under plugin data.
+- CLI event delivery cannot establish audible behavior. During ordinary live voice use, check whether the next decision is heard once at a natural opening and whether unrelated reports stay quiet during clarification.
+
+## Snapshot semantics
+
+- Read, reconcile and save the whole snapshot after changes. UserPromptSubmit invalidates the last snapshot. Stale generations are rejected. If a write fails, re-read and reconcile, keeping any hold. The helper never reads a transcript or parses a prompt to infer intent.
+- `idle` means the user has finished speaking and no discussion or answer is pending. Use `speaking`, `discussing`, `awaiting_user` or `inactive` to suppress continuation. If speech state is uncertain, stay inactive. The host must supply interruptions and the orchestrator must track speech. A new utterance in progress may be invisible to the hook.
+- Use stable IDs, positive integer revisions and integer priorities, lowest first. Assign ranks by readiness, blockers and impact. Stable IDs break ties independently of arrival order. Revise only for materially changed work. A `ready` item requires the exact intended `question`. Save `asked` before asking, even for a paraphrase. Use `awaiting_user` when input is pending, `answered` on resolution and `parked` when deferred. Only `working` requires `due`. Use `result` for a received handoff and `done` once handled. Drop obsolete state-specific fields. Any pending input suppresses the hook. Independent worker monitoring remains the orchestrator's responsibility.
+- Keep the active question in every snapshot through clarification, worker updates and new turns. Keep the mode appropriate to the conversation. A replacement that omits an `asked` or `awaiting_user` item or changes its revision is rejected. To release that hold, save the same ID and revision as `answered` or `parked` before dropping it. When Stop detects the exact proposed question in an idle reply, it records `asked` and advances the generation. Read again before updating.
+- Decisions precede results, overdue checkpoints and future waits. Snapshots expire after five minutes. A matching last message provides a fallback against repetition, with case and whitespace normalized. At most one continuation can run per turn and two per item, revision and action across turns. Moving a deadline does not reset that budget. A missing, malformed, expired or exhausted snapshot allows the turn to end. Reconcile from Markdown on resume.
+- Use `pause` or `stop` for a whole-chat hold and `resume` with a reconciled snapshot after explicit resumption. For a partial hold park only affected work. See the [orchestrator skill](../plugins/sessions/skills/orchestrator/SKILL.md) for the command format.
