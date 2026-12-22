@@ -22,11 +22,17 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 ## Report
 
+When a worker reports, read all of it and handle it in that turn:
+
+- Pass on every question it leaves for the user and every problem it found, in plain words. Say what goes wrong and how serious it is. If there is more than one question, list them all, then ask the first.
+- Record each problem outside the assignment wherever the project tracks them.
+- Never hold an item back for later, settle for the worst one or only point to a file.
+
 Tell the user where things stand when asked, when a worker needs them and when the batch finishes. For each group, summarize what changed in plain language, the review result, deviations, decisions waiting on the user and what you couldn't verify. Link the session. Promise an update only if you can schedule it, then give it even if nothing changed.
 
 ## Merge and close
 
-1. Merge a pull request only after a clean review, passing checks and the user's go.
+1. Merge a pull request only after a clean review, passing checks and the user's go. Before asking, reread the worker's reports and confirm that every question and problem in them has reached the user.
 2. Choose the order. After each merge, have the next worker rebase and retest. If it had to resolve conflicts, require another review.
 3. Archive a session once its pull request is merged and no decision or cleanup remains.
 

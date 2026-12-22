@@ -21,6 +21,10 @@ Own the assignment until it is merged and cleaned up. For research, return findi
 3. See it through feedback and failing checks. Rebase and retest when asked, and repeat the review if you resolved conflicts.
 4. Leave merging to the orchestrator. Without one, merge only on the user's go. Then clean up only your own workspace.
 
+## Report problems outside the assignment
+
+Leave them unfixed. In your final report, list every one: what goes wrong, how serious it is, where it is and whether you reproduced it. List every open question too. Never only count them, name the worst or point to a file.
+
 ## When to involve the user
 
 | Level | Decision | Action | Example |
