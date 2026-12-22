@@ -1,4 +1,4 @@
-"""Run the registered hook script the way a host does, against a temporary home."""
+"""Run the registered hook script the way a host does, against a temporary project."""
 
 import json
 import os
@@ -33,7 +33,10 @@ class QueueHook(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sessions hook ")
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.folder = self.home / ".sessions/chat-1"
+        self.project = self.home / "project"
+        (self.project / ".git").mkdir(parents=True)
+        self.folder = self.project / ".sessions/chat-1"
+        self.elsewhere = {}
         self.transcript = self.home / "transcript.jsonl"
 
     def orchestrate(self, text="Workers: local_worker-1\n"):
@@ -41,13 +44,15 @@ class QueueHook(unittest.TestCase):
         (self.folder / "queue.md").write_text(text, encoding="utf-8")
 
     def raw(self, data):
-        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
+        env = {name: value for name, value in os.environ.items() if name != "CLAUDE_PROJECT_DIR"}
+        env.update(self.elsewhere)
         run = subprocess.run([sys.executable, "-I", str(SCRIPT)], input=data, env=env, capture_output=True, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
         return run
 
     def hook(self, name, **fields):
-        event = {"hook_event_name": name, "session_id": "chat-1", "transcript_path": str(self.transcript), **fields}
+        event = {"hook_event_name": name, "session_id": "chat-1", "cwd": str(self.project),
+                 "transcript_path": str(self.transcript), **fields}
         out = self.raw(json.dumps(event).encode()).stdout
         return json.loads(out) if out.strip() else None
 
@@ -72,7 +77,114 @@ class QueueHook(unittest.TestCase):
         self.assertIsNone(self.prompt(sent("done")))
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
         self.assertIsNone(self.hook("SessionStart", source="resume"))
-        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertEqual([path.name for path in self.home.rglob("*")], ["project", ".git"])
+
+    def test_the_queue_is_found_after_the_current_directory_moves(self):
+        self.orchestrate()
+        below = self.project / "src/deep"
+        below.mkdir(parents=True)
+        self.prompt(sent("from below"), cwd=str(below))
+        self.elsewhere = {"CLAUDE_PROJECT_DIR": str(self.project)}
+        self.prompt(sent("from outside"), cwd=str(self.home))
+        self.elsewhere = {"CLAUDE_PROJECT_DIR": str(self.home)}
+        self.prompt(sent("project folder without a queue"))
+        self.assertEqual(len(self.inbox()), 3)
+
+    def test_the_search_stops_at_the_top_of_the_worktree(self):
+        self.orchestrate()
+        worktree = self.project / "worktrees/one"
+        (worktree / "src").mkdir(parents=True)
+        (worktree / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
+        self.assertIsNone(self.prompt(sent("another worktree"), cwd=str(worktree / "src")))
+        self.assertEqual(self.inbox(), [])
+
+    def test_outside_git_only_the_folder_itself_is_searched(self):
+        (self.project / ".git").rmdir()
+        self.orchestrate()
+        below = self.project / "src"
+        below.mkdir()
+        self.assertIsNone(self.prompt(sent("below"), cwd=str(below)))
+        self.prompt(sent("in the folder"))
+        self.assertEqual(self.texts(), ["in the folder"])
+
+    def test_git_never_sees_the_queue_and_removes_it_with_the_worktree(self):
+        def git(*args, cwd=self.project):
+            return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True, timeout=20).stdout
+
+        (self.project / ".git").rmdir()
+        git("init")
+        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--allow-empty", "-m", "start")
+        git("worktree", "add", "tree")
+        tree = self.project / "tree"
+        self.folder = tree / ".sessions/chat-1"
+        self.orchestrate()
+        self.prompt(sent("one"), cwd=str(tree))
+        self.assertEqual(self.texts(), ["one"])
+        self.assertEqual(git("status", "--porcelain", "--untracked-files=all", cwd=tree), "")
+        git("add", "--all", cwd=tree)
+        self.assertEqual(git("diff", "--cached", "--name-only", cwd=tree), "")
+        git("worktree", "remove", "tree")
+        self.assertFalse(tree.exists())
+
+    def test_an_existing_ignore_file_is_left_alone(self):
+        self.orchestrate()
+        ignore = self.folder.parent / ".gitignore"
+        ignore.write_text("# mine\n*\n", encoding="utf-8")
+        self.prompt(sent("one"))
+        self.assertEqual(ignore.read_text(encoding="utf-8"), "# mine\n*\n")
+
+    def old(self, name, *files, days=31, root=None):
+        folder = (root or self.folder.parent) / name
+        folder.mkdir(parents=True)
+        for file in files:
+            (folder / file).write_text("x", encoding="utf-8")
+            then = time.time() - days * 86400
+            os.utime(folder / file, (then, then))
+        return folder
+
+    def test_a_new_orchestrator_clears_only_queues_untouched_for_30_days(self):
+        self.orchestrate()
+        os.utime(self.folder / "queue.md", (0, 0))
+        gone = [self.old("old", "queue.md", "inbox.jsonl"), self.old("no-inbox", "queue.md")]
+        kept = [self.old("recent", "queue.md", "inbox.jsonl", days=29), self.old("extra", "queue.md", "notes.txt"),
+                self.old("empty"), self.folder]
+        half = self.old("half", "queue.md", "inbox.jsonl")
+        os.utime(half / "inbox.jsonl")
+        nested = self.old("nested", "queue.md")
+        (nested / "inbox.jsonl").mkdir()
+        outside = self.old("outside", "queue.md", root=self.home)
+        self.link(self.folder.parent / "link", outside)
+        self.hook("Stop", stop_hook_active=False)
+        self.assertEqual([folder.exists() for folder in gone], [False, False])
+        self.assertTrue(all(folder.exists() for folder in kept + [half, nested]))
+        self.assertTrue((outside / "queue.md").exists())
+        later = self.old("later", "queue.md")
+        self.hook("Stop", stop_hook_active=False)
+        self.assertTrue(later.exists(), "only a queue seen for the first time cleans up")
+
+    def test_cleaning_never_works_through_a_linked_sessions_folder(self):
+        real = self.home / "real"
+        outside = self.old("old", "queue.md", root=real)
+        self.link(self.folder.parent, real)
+        self.orchestrate()
+        self.prompt(sent("one"))
+        self.assertTrue(outside.exists())
+
+    def link(self, path, target):
+        if os.name == "nt":
+            # Junctions need no special rights, and Path.is_symlink misses them.
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)], check=True, capture_output=True)
+            self.addCleanup(lambda: os.path.lexists(path) and os.rmdir(path))
+        else:
+            path.symlink_to(target, target_is_directory=True)
+
+    def test_a_folder_that_cannot_be_written_holds_nothing_up(self):
+        self.orchestrate()
+        # A folder in the inbox's place fails on every system, even for an administrator.
+        (self.folder / "inbox.jsonl").mkdir()
+        self.assertIsNone(self.prompt(sent("one")))
+        self.assertIsNone(self.hook("Stop", stop_hook_active=False))
+        self.assertIsNone(self.hook("SessionStart", source="resume"))
 
     def test_each_arrival_is_saved_verbatim_before_the_model_reads_it(self):
         self.orchestrate()
@@ -302,9 +414,9 @@ class QueueHook(unittest.TestCase):
             "UserPromptSubmit": None, "PostToolUse": "^mcp__codex_app__wait_threads$",
             "Stop": None, "SessionStart": "compact|resume"})
         self.orchestrate()
-        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
+        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.project),
                    CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix(), PLUGIN_ROOT=str(PLUGIN))
-        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "chat-1", "prompt": sent("hi")})
+        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "chat-1", "cwd": str(self.home), "prompt": sent("hi")})
         for groups in hooks.values():
             command = groups[0]["hooks"][0]
             shells = [["bash", "-c", command["command"]]]

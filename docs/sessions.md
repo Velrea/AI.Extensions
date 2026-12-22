@@ -15,7 +15,13 @@ The four decision levels draw on [Fierce's delegation tree](https://fierceinc.co
 
 Several workers can report while the user is considering one question. Raising each report as it arrives floods them, above all in voice. The orchestrator adds the news to a queue instead and brings up one item after each answer.
 
-The queue is a text file the orchestrator writes, `~/.sessions/<session id>/queue.md`. It stays outside every repository. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
+The queue is a text file the orchestrator writes, `.sessions/<session id>/queue.md`, in the folder its session was opened in. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
+
+`.sessions/.gitignore` contains `*`, so Git skips the whole folder without a change to the project's own ignore file. The skill writes it before the queue, because a commit could come before the first hook runs. The hooks add it if it's missing.
+
+The hooks look for the queue in `CLAUDE_PROJECT_DIR`, which Claude Code sets, then in the current directory and each folder above it up to the top of the worktree. Outside a Git repository they don't look above the current directory. In a folder they can't write to, they do nothing.
+
+Queues don't pile up. In a worktree, the queue goes when the worktree is removed. Elsewhere, the first hook to run for a new orchestrator deletes the queues of other sessions that nobody has touched for 30 days. It deletes only folders in `.sessions` that hold nothing but `queue.md` and `inbox.jsonl`, and it never follows a link. If you reopen an archived orchestrator, its queue may be gone.
 
 | Event | What [the script](../plugins/sessions/scripts/queue_hook.py) does |
 | --- | --- |
@@ -33,10 +39,11 @@ A hook that fails lets the session continue. These gaps remain:
 - A message that arrives in a turn the user interrupts is saved at the next `Stop`, compact or resume.
 - The Claude desktop app can shorten its note that a session finished. The inbox holds what the note said, and the orchestrator opens the session for the rest.
 - Worker messages are found by their tags, which both apps put at the start of a line. If a message has a stray closing tag on a line of its own, the inbox loses the text after it. If the closing tag is missing, the text after the message is saved with it.
+- In Codex, or outside a Git repository, a session whose current directory moves out of the folder it was opened in loses its hooks until it returns. A Git submodule counts as its own worktree.
 - On Linux, a message that arrives in the turn that creates the queue can be missed if the queue is edited again before that turn ends.
 - `Stop` recovery reads the Claude Code transcript, whose format isn't documented. Clearing or forking a session starts a new id without a queue.
 
-The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsewhere. In Claude Code on Windows it also needs Git Bash. If the client asks before writing outside the project, allow `~/.sessions`.
+The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsewhere. In Claude Code on Windows it also needs Git Bash.
 
 ### Turn the hooks off
 
@@ -44,7 +51,7 @@ The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsew
 - **Codex:** turn off each Sessions hook in `/hooks`, or under **Settings > Hooks** in the desktop app.
 - **Claude Code:** there is no switch for one plugin's hooks. Disable the plugin, or set `"disableAllHooks": true` in your settings to stop every hook.
 
-The skill still works without them. Delete `~/.sessions` to remove the saved messages.
+The skill still works without them. Delete the project's `.sessions` folder to remove the saved messages.
 
 ## Operating limits
 

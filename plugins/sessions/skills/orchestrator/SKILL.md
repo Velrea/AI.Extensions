@@ -22,7 +22,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 ## Queue
 
-Keep everything waiting for the user in `~/.sessions/<session id>/queue.md`. The id is `$CLAUDE_CODE_SESSION_ID` or `$CODEX_THREAD_ID`. Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
+Keep everything waiting for the user in `.sessions/<session id>/queue.md`, in the folder this session was opened in. The id is `$CLAUDE_CODE_SESSION_ID` or `$CODEX_THREAD_ID`. Before anything else, create `.sessions/.gitignore` containing `*` if it isn't there, so Git skips the folder. Then create the queue. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
 
 ```
 Workers: <session id> <session id>
@@ -42,7 +42,7 @@ When a worker reports, read all of it. A note that a session finished can be cut
 
 - While the user is on a question, add to the queue without a word. Interrupt only when waiting would cause harm or waste a lot of work.
 - Once they answer, bring up the one item that matters most: "While you were on that, this came in." You judge the order. If nothing is open, bring it up right away.
-- Show the whole queue when asked.
+- When asked for the queue, show all of it and link to the file.
 - Record each problem outside the assignment wherever the project tracks them.
 - Never drop an item, settle for the worst one or only point to a file.
 

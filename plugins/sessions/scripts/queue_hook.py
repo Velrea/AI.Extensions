@@ -1,7 +1,7 @@
 """Keep an orchestrator's queue complete. Python 3.9+, standard library.
 
-A session is an orchestrator once ~/.sessions/<session id>/queue.md exists. Without
-that file every event exits and writes nothing. The hook only adds to inbox.jsonl
+A session is an orchestrator once .sessions/<session id>/queue.md exists in the folder
+it was opened in. Without that file every event exits and writes nothing. The hook only adds to inbox.jsonl
 beside it. The orchestrator alone writes the queue.
 """
 
@@ -12,7 +12,9 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
+import time
 
 # A message another session sent, in Claude Code and in Codex, and the wrapper around the
 # desktop app's note that a session this one started has finished a turn. Each of these
@@ -20,6 +22,7 @@ import sys
 TAG = re.compile(r"(?m)^[ \t]*<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
 NOTE = re.compile(r'The session "[^\n]*? you started \(([^)\s]+)\)')
 LIMIT = 6000
+KEEP = 30 * 24 * 60 * 60
 
 
 def blocks(text):
@@ -132,9 +135,56 @@ def read(path):
     return data.decode("utf-8-sig", errors="replace")
 
 
+def find(event):
+    """Return this session's folder in .sessions, or None if it isn't an orchestrator."""
+    here = Path(event["cwd"])
+    above = [here, *here.parents]
+    # The current directory can move below the folder the session was opened in. Stop at
+    # the top of the worktree. Outside Git there is no top, so look no higher.
+    top = next((at for at, place in enumerate(above) if (place / ".git").exists()), 0)
+    places = above[:top + 1]
+    if os.environ.get("CLAUDE_PROJECT_DIR"):
+        places.insert(0, Path(os.environ["CLAUDE_PROJECT_DIR"]))
+    for place in places:
+        folder = place / ".sessions" / event["session_id"]
+        if (folder / "queue.md").is_file():
+            return folder
+    return None
+
+
+def linked(path):
+    """Is this a symbolic link or a Windows junction?"""
+    info = os.lstat(path)
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
+
+
+def clean(current):
+    """Delete other sessions' queues that nobody has touched for 30 days, and nothing else."""
+    try:
+        folders = [] if linked(current.parent) else list(current.parent.iterdir())
+    except OSError:
+        return
+    for folder in folders:
+        try:
+            if folder.name == current.name or linked(folder) or not folder.is_dir():
+                continue
+            files = list(folder.iterdir())
+            if not files or any(file.name not in ("queue.md", "inbox.jsonl") or linked(file)
+                                or not file.is_file() for file in files):
+                continue
+            if max(file.stat().st_mtime for file in files) < time.time() - KEEP:
+                for file in files:
+                    file.unlink()
+                folder.rmdir()
+        except OSError:
+            continue
+
+
 class Queue:
-    def __init__(self, session):
-        folder = Path.home() / ".sessions" / session
+    def __init__(self, folder):
+        ignore = folder.parent / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text("*\n", encoding="ascii")
         self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
         self.text = read(self.path)
         self.workers = " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text))
@@ -142,6 +192,7 @@ class Queue:
         self.since = getattr(made, "st_birthtime", made.st_ctime if os.name == "nt" else made.st_mtime)
         if not self.inbox.exists():
             self.append({"since": self.since})
+            clean(folder)
         self.entries = []
         for row in read(self.inbox).split("\n"):
             try:
@@ -202,9 +253,10 @@ def handle(event):
     name, session = event["hook_event_name"], event["session_id"]
     if event.get("agent_id") or not re.fullmatch(r"[\w-]+", session):
         return None
-    if not (Path.home() / ".sessions" / session / "queue.md").is_file():
+    folder = find(event)
+    if not folder:
         return None
-    queue = Queue(session)
+    queue = Queue(folder)
     if name == "UserPromptSubmit":
         return saved(queue, name, [queue.save(*message) for message in arrivals(event["prompt"], queue.workers)])
     if name == "PostToolUse":
