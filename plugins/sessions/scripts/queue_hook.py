@@ -1,7 +1,6 @@
 """Keep an orchestrator's queue complete. Python 3.9+, standard library.
 
-A session is an orchestrator once ~/.sessions/<session id>/queue.md exists. Without
-that file every event exits and writes nothing. The hook only adds to inbox.jsonl
+A session is an orchestrator once its queue.md exists. Without that file every event exits and writes nothing. The hook only adds to inbox.jsonl
 beside it. The orchestrator alone writes the queue.
 """
 
@@ -12,7 +11,6 @@ import json
 import os
 from pathlib import Path
 import re
-import stat
 import sys
 import time
 
@@ -21,7 +19,6 @@ import time
 # tags starts a line. One in the middle of a line is only being mentioned.
 TAG = re.compile(r"(?m)^[ \t]*<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
 NOTE = re.compile(r'The session "[^\n]*? you started \(([^)\s]+)\)')
-LIMIT = 6000
 KEEP = 30 * 24 * 60 * 60
 
 
@@ -135,27 +132,28 @@ def read(path):
     return data.decode("utf-8-sig", errors="replace")
 
 
-def linked(path):
-    """Is this a symbolic link or a Windows junction?"""
-    info = os.lstat(path)
-    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & 0x400)
+def place():
+    """Return the app's own folder and where its queues are in it, by session id.
+
+    Codex only lets a session write to its own folder under visualizations.
+    """
+    if os.environ.get("PLUGIN_ROOT"):  # Only Codex sets this.
+        home = os.environ.get("CODEX_HOME") or Path.home() / ".codex"
+        return Path(home), "visualizations/*/*/*/{}/orchestrator-queue"
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"), "orchestrator-queues/{}"
 
 
 def clean(current):
-    """Delete other sessions' queues that nobody has touched for 30 days, and nothing else."""
-    try:
-        folders = [] if linked(current.parent) else list(current.parent.iterdir())
-    except OSError:
-        return
-    for folder in folders:
+    """Delete this app's other queues that nobody has touched for 30 days, and nothing else."""
+    home, queues = place()
+    for folder in list(home.glob(queues.format("*"))):
         try:
-            if folder.name == current.name or linked(folder) or not folder.is_dir():
-                continue
+            if folder == current or folder.resolve() != home.resolve() / folder.relative_to(home):
+                continue  # The second check skips anything behind a link.
             files = list(folder.iterdir())
-            if not files or any(file.name not in ("queue.md", "inbox.jsonl") or linked(file)
-                                or not file.is_file() for file in files):
+            if any(file.name not in ("queue.md", "inbox.jsonl") or not file.is_file() for file in files):
                 continue
-            if max(file.stat().st_mtime for file in files) < time.time() - KEEP:
+            if files and max(file.stat().st_mtime for file in files) < time.time() - KEEP:
                 for file in files:
                     file.unlink()
                 folder.rmdir()
@@ -233,10 +231,11 @@ def handle(event):
     name, session = event["hook_event_name"], event["session_id"]
     if event.get("agent_id") or not re.fullmatch(r"[\w-]+", session):
         return None
-    folder = Path.home() / ".sessions" / session
-    if not (folder / "queue.md").is_file():
+    home, queues = place()
+    path = next(home.glob(queues.format(session) + "/queue.md"), None)
+    if not path:
         return None
-    queue = Queue(folder)
+    queue = Queue(path.parent)
     if name == "UserPromptSubmit":
         return saved(queue, name, [queue.save(*message) for message in arrivals(event["prompt"], queue.workers)])
     if name == "PostToolUse":
@@ -252,13 +251,10 @@ def handle(event):
                 "number as waiting or handled, then end the turn without another message.")}
     if name == "SessionStart" and event.get("source") in ("compact", "resume"):
         queue.catch_up(event.get("transcript_path"))
-        waiting = [line for line in queue.text.splitlines() if line.strip() and not re.match(r"\s*- \[[xX]\]", line)]
-        text = f"Your queue, from {queue.path}:\n" + "\n".join(waiting)
-        if len(text) > LIMIT:
-            text = text[:LIMIT] + "\nCut short here. Read the rest in the file."
+        text = f"Your queue is in {queue.path}. Read it before you go on."
         missing = queue.missing()
         if missing:
-            text += f"\nNot in it yet, read them in {queue.inbox}: {numbers(e['n'] for e in missing)}"
+            text += f" Not in it yet, read them in {queue.inbox}: {numbers(e['n'] for e in missing)}"
         return context(name, text)
     return None
 

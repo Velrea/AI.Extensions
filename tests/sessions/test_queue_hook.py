@@ -33,15 +33,22 @@ class QueueHook(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sessions hook ")
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.folder = self.home / ".sessions/chat-1"
+        self.folder = self.home / ".claude/orchestrator-queues/chat-1"
+        self.app = {}
         self.transcript = self.home / "transcript.jsonl"
 
     def orchestrate(self, text="Workers: local_worker-1\n"):
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "queue.md").write_text(text, encoding="utf-8")
 
+    def env(self, **more):
+        """The host's environment, with a temporary home and no trace of the app running the tests."""
+        env = {name: value for name, value in os.environ.items()
+               if name not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")}
+        return dict(env, HOME=str(self.home), USERPROFILE=str(self.home), **more)
+
     def raw(self, data):
-        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
+        env = self.env(**self.app)
         run = subprocess.run([sys.executable, "-I", str(SCRIPT)], input=data, env=env, capture_output=True, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
         return run
@@ -104,9 +111,25 @@ class QueueHook(unittest.TestCase):
         self.hook("Stop", stop_hook_active=False)
         self.assertTrue(later.exists(), "only a queue seen for the first time cleans up")
 
-    def test_cleaning_never_works_through_a_linked_sessions_folder(self):
+    def test_each_app_uses_its_own_folder_and_clears_only_its_own_queues(self):
+        claude, codex = "orchestrator-queues/{}", "visualizations/2026/01/02/{}/orchestrator-queue"
+        own, other = self.home / "own claude", self.home / "own codex"
+        cases = [(self.home / ".claude", claude, {}), (self.home / ".codex", codex, {"PLUGIN_ROOT": "x"}),
+                 (own, claude, {"CLAUDE_CONFIG_DIR": str(own)}),
+                 (other, codex, {"PLUGIN_ROOT": "x", "CODEX_HOME": str(other)})]
+        stale = [self.old(queues.format("old"), "queue.md", root=home) for home, queues, _ in cases]
+        for number, (home, queues, self.app) in enumerate(cases):
+            self.folder = home / queues.format("chat-1")
+            self.orchestrate()
+            self.prompt(sent("one"))
+            self.assertEqual(self.texts(), ["one"], home)
+            self.assertEqual([folder.exists() for folder in stale], [at > number for at in range(4)], home)
+        self.assertTrue(stale[1].parent.exists(), "the session's own folder belongs to Codex")
+
+    def test_cleaning_never_works_through_a_linked_folder(self):
         real = self.home / "real"
         outside = self.old("old", "queue.md", root=real)
+        self.folder.parent.parent.mkdir()
         self.link(self.folder.parent, real)
         self.orchestrate()
         self.prompt(sent("one"))
@@ -305,15 +328,15 @@ class QueueHook(unittest.TestCase):
         self.orchestrate(f"Workers: local_worker-1 {OTHER}\n")
         self.assertIn("in-1", self.hook("Stop", stop_hook_active=False)["reason"])
 
-    def test_compact_and_resume_return_only_what_is_waiting(self):
+    def test_compact_and_resume_point_to_the_queue_and_what_it_misses(self):
         self.orchestrate("Workers: local_worker-1\n- [ ] in-1 choose a format\n- [x] in-2 old news\n")
         for number in range(3):
             self.prompt(sent(f"report {number}"))
         for source in ("compact", "resume"):
             text = self.hook("SessionStart", source=source)["hookSpecificOutput"]["additionalContext"]
-            self.assertIn("choose a format", text)
+            self.assertIn(str(self.folder / "queue.md"), text)
             self.assertIn("in-3", text)
-            self.assertNotIn("old news", text)
+            self.assertNotIn("in-1", text)
         self.assertIsNone(self.hook("SessionStart", source="startup"))
 
     def test_resume_recovers_messages_from_an_interrupted_turn(self):
@@ -329,12 +352,6 @@ class QueueHook(unittest.TestCase):
         inbox.write_text(json.dumps({"since": 32503680000}) + "\n", encoding="utf-8")
         self.record({"type": "user", "message": {"content": sent("before the start")}})
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
-
-    def test_a_long_queue_is_cut_and_says_so(self):
-        self.orchestrate("- [ ] waiting item\n" * 2000)
-        text = self.hook("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"]
-        self.assertLess(len(text), 7000)
-        self.assertIn("Read the rest", text)
 
     def test_failures_and_subagents_never_block(self):
         self.orchestrate()
@@ -356,21 +373,25 @@ class QueueHook(unittest.TestCase):
             "UserPromptSubmit": None, "PostToolUse": "^mcp__codex_app__wait_threads$",
             "Stop": None, "SessionStart": "compact|resume"})
         self.orchestrate()
-        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
-                   CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix(), PLUGIN_ROOT=str(PLUGIN))
         event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "chat-1", "prompt": sent("hi")})
         for groups in hooks.values():
             command = groups[0]["hooks"][0]
+            env = self.env(CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix())
+            self.folder = self.home / ".claude/orchestrator-queues/chat-1"
             shells = [["bash", "-c", command["command"]]]
             if os.name == "nt":
                 shells = [[r"C:\Program Files\Git\bin\bash.exe", "-c", command["command"]],
                           ["powershell", "-NoProfile", "-Command", command["commandWindows"]]]
             for shell in shells:
+                if shell[0] == "powershell":  # Only Codex runs this one.
+                    env = self.env(PLUGIN_ROOT=str(PLUGIN), CODEX_HOME=str(self.home / "codex"))
+                    self.folder = self.home / "codex/visualizations/2026/01/02/chat-1/orchestrator-queue"
+                    self.orchestrate()
                 (self.folder / "inbox.jsonl").unlink(missing_ok=True)
                 run = subprocess.run(shell, input=event, env=env, capture_output=True, text=True, timeout=30)
                 self.assertIn("in-1", run.stdout, run.stderr)
                 # A removed plugin leaves no script. Python then exits with 2, which would block.
-                gone = dict(env, CLAUDE_PLUGIN_ROOT="/gone", PLUGIN_ROOT="/gone")
+                gone = {name: "/gone" if name.endswith("PLUGIN_ROOT") else value for name, value in env.items()}
                 run = subprocess.run(shell, input=event, env=gone, capture_output=True, text=True, timeout=30)
                 self.assertEqual((run.returncode, run.stdout), (0, ""))
 

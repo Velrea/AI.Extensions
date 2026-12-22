@@ -15,18 +15,21 @@ The four decision levels draw on [Fierce's delegation tree](https://fierceinc.co
 
 Several workers can report while the user is considering one question. Raising each report as it arrives floods them, above all in voice. The orchestrator adds the news to a queue instead and brings up one item after each answer.
 
-The queue is a text file the orchestrator writes, `~/.sessions/<session id>/queue.md`. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
+The queue is a text file the orchestrator writes, `queue.md`. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
 
-Queues live in one place so that none is left behind in a project nobody returns to. The first hook to run for a new orchestrator deletes every other session's queue that nobody has touched for 30 days, from any project and either app. It deletes only folders directly inside `~/.sessions` that hold nothing but `queue.md` and `inbox.jsonl`, and it never follows a link. If you reopen an orchestrator after a month, its queue may be gone.
+It sits in the app's own folder, where the app lets a session write without asking:
 
-In a folder they can't write to, the hooks save nothing, and the orchestrator tells the user once and keeps the list in its notes.
+- **Claude Code:** `orchestrator-queues/<session id>/` in `CLAUDE_CONFIG_DIR`, by default `~/.claude`. Auto mode doesn't ask. Default and accept-edits mode ask before any write there.
+- **Codex:** `visualizations/<date>/<session id>/orchestrator-queue/` in `CODEX_HOME`, by default `~/.codex`. The desktop app makes that session folder and lets the session write to it. The sandbox refuses the rest of `CODEX_HOME`, and the CLI has no such folder, so there the orchestrator keeps the list in its notes.
+
+The first hook to run for a new orchestrator deletes that app's queues that nobody has touched for 30 days. It leaves alone any folder that holds other files or sits behind a link. If you reopen an orchestrator after a month, its queue may be gone.
 
 | Event | What [the script](../plugins/sessions/scripts/queue_hook.py) does |
 | --- | --- |
 | `UserPromptSubmit` | Saves each worker message in the prompt to `inbox.jsonl`, word for word and numbered. If a note is attached to the user's own words, only the note is saved. |
 | `PostToolUse` on `wait_threads`, Codex only | Saves the last message of each worker turn that has finished. |
 | `Stop` | In Claude Code, first saves any worker message in the transcript that isn't in the inbox, such as one that arrived mid-turn. Then, if a number is missing from the queue, asks once per turn for it to be listed. |
-| `SessionStart` on compact and resume | Returns the waiting items and any missing numbers. |
+| `SessionStart` on compact and resume | Points to the queue and names any missing numbers. |
 
 A sent message counts when its sender is on the queue's `Workers:` line, or always when none is listed. Workers stay listed after their sessions are archived, so a last message isn't lost. In Claude Code, adding a worker late still recovers its earlier messages at the next `Stop`. The app's notes about sessions this one started always count.
 
@@ -40,7 +43,7 @@ A hook that fails lets the session continue. These gaps remain:
 - On Linux, a message that arrives in the turn that creates the queue can be missed if the queue is edited again before that turn ends.
 - `Stop` recovery reads the Claude Code transcript, whose format isn't documented. Clearing or forking a session starts a new id without a queue.
 
-The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsewhere. In Claude Code on Windows it also needs Git Bash. If the client asks before writing outside the project, allow `~/.sessions`.
+The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsewhere. In Claude Code on Windows it also needs Git Bash.
 
 ### Turn the hooks off
 
@@ -48,7 +51,7 @@ The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsew
 - **Codex:** turn off each Sessions hook in `/hooks`, or under **Settings > Hooks** in the desktop app.
 - **Claude Code:** there is no switch for one plugin's hooks. Disable the plugin, or set `"disableAllHooks": true` in your settings to stop every hook.
 
-The skill still works without them. Delete `~/.sessions` to remove the saved messages.
+The skill still works without them. Delete the queue folders above to remove the saved messages.
 
 ## Operating limits
 

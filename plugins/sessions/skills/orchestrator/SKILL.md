@@ -22,7 +22,12 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 ## Queue
 
-Keep everything waiting for the user in `~/.sessions/<session id>/queue.md`. The id is `$CLAUDE_CODE_SESSION_ID` or `$CODEX_THREAD_ID`. Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
+Keep everything waiting for the user in `queue.md`, in this folder:
+
+- **Claude Code:** `orchestrator-queues/$CLAUDE_CODE_SESSION_ID/` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude` if that isn't set.
+- **Codex:** `visualizations/*/*/*/$CODEX_THREAD_ID/orchestrator-queue/` in `$CODEX_HOME`, or in `~/.codex` if that isn't set. The app has already made the folder named for the session.
+
+Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
 
 ```
 Workers: <session id> <session id>
@@ -34,7 +39,7 @@ Workers: <session id> <session id>
 - Give each question and problem its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
 - Check a line off once the user has settled it or it needs nothing from them.
 - Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
-- If you can't write to the folder, messages aren't saved either. Tell the user once and keep the same list in your notes.
+- If you can't write there, don't ask for permission. Tell the user once that messages aren't being saved, and keep the same list in your notes.
 
 ## Report
 
