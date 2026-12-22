@@ -22,7 +22,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 ## Queue
 
-Keep everything waiting for the user in `.sessions/<session id>/queue.md`, in the folder this session was opened in. The id is `$CLAUDE_CODE_SESSION_ID` or `$CODEX_THREAD_ID`. Before anything else, create `.sessions/.gitignore` containing `*`, in UTF-8, if it isn't there, so Git skips the folder. Then create the queue. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
+Keep everything waiting for the user in `~/.sessions/<session id>/queue.md`. The id is `$CLAUDE_CODE_SESSION_ID` or `$CODEX_THREAD_ID`. Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
 
 ```
 Workers: <session id> <session id>

@@ -1,7 +1,7 @@
 """Keep an orchestrator's queue complete. Python 3.9+, standard library.
 
-A session is an orchestrator once .sessions/<session id>/queue.md exists in the folder
-it was opened in. Without that file every event exits and writes nothing. The hook only adds to inbox.jsonl
+A session is an orchestrator once ~/.sessions/<session id>/queue.md exists. Without
+that file every event exits and writes nothing. The hook only adds to inbox.jsonl
 beside it. The orchestrator alone writes the queue.
 """
 
@@ -135,23 +135,6 @@ def read(path):
     return data.decode("utf-8-sig", errors="replace")
 
 
-def find(event):
-    """Return this session's folder in .sessions, or None if it isn't an orchestrator."""
-    here = Path(event["cwd"])
-    above = [here, *here.parents]
-    # The current directory can move below the folder the session was opened in. Stop at
-    # the top of the worktree. Outside Git there is no top, so look no higher.
-    top = next((at for at, place in enumerate(above) if (place / ".git").exists()), 0)
-    places = above[:top + 1]
-    if os.environ.get("CLAUDE_PROJECT_DIR"):
-        places.insert(0, Path(os.environ["CLAUDE_PROJECT_DIR"]))
-    for place in places:
-        folder = place / ".sessions" / event["session_id"]
-        if (folder / "queue.md").is_file():
-            return folder
-    return None
-
-
 def linked(path):
     """Is this a symbolic link or a Windows junction?"""
     info = os.lstat(path)
@@ -182,10 +165,6 @@ def clean(current):
 
 class Queue:
     def __init__(self, folder):
-        ignore = folder.parent / ".gitignore"
-        # Git can't read the UTF-16 that Windows PowerShell writes, so check for the rule itself.
-        if not ignore.exists() or b"*" not in ignore.read_bytes().split():
-            ignore.write_text("*\n", encoding="ascii")
         self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
         self.text = read(self.path)
         self.workers = " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text))
@@ -254,8 +233,8 @@ def handle(event):
     name, session = event["hook_event_name"], event["session_id"]
     if event.get("agent_id") or not re.fullmatch(r"[\w-]+", session):
         return None
-    folder = find(event)
-    if not folder:
+    folder = Path.home() / ".sessions" / session
+    if not (folder / "queue.md").is_file():
         return None
     queue = Queue(folder)
     if name == "UserPromptSubmit":

@@ -1,4 +1,4 @@
-"""Run the registered hook script the way a host does, against a temporary project."""
+"""Run the registered hook script the way a host does, against a temporary home."""
 
 import json
 import os
@@ -33,10 +33,7 @@ class QueueHook(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix="sessions hook ")
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        self.project = self.home / "project"
-        (self.project / ".git").mkdir(parents=True)
-        self.folder = self.project / ".sessions/chat-1"
-        self.elsewhere = {}
+        self.folder = self.home / ".sessions/chat-1"
         self.transcript = self.home / "transcript.jsonl"
 
     def orchestrate(self, text="Workers: local_worker-1\n"):
@@ -44,15 +41,13 @@ class QueueHook(unittest.TestCase):
         (self.folder / "queue.md").write_text(text, encoding="utf-8")
 
     def raw(self, data):
-        env = {name: value for name, value in os.environ.items() if name != "CLAUDE_PROJECT_DIR"}
-        env.update(self.elsewhere)
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home))
         run = subprocess.run([sys.executable, "-I", str(SCRIPT)], input=data, env=env, capture_output=True, timeout=20)
         self.assertEqual(run.returncode, 0, run.stderr)
         return run
 
     def hook(self, name, **fields):
-        event = {"hook_event_name": name, "session_id": "chat-1", "cwd": str(self.project),
-                 "transcript_path": str(self.transcript), **fields}
+        event = {"hook_event_name": name, "session_id": "chat-1", "transcript_path": str(self.transcript), **fields}
         out = self.raw(json.dumps(event).encode()).stdout
         return json.loads(out) if out.strip() else None
 
@@ -77,65 +72,7 @@ class QueueHook(unittest.TestCase):
         self.assertIsNone(self.prompt(sent("done")))
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
         self.assertIsNone(self.hook("SessionStart", source="resume"))
-        self.assertEqual([path.name for path in self.home.rglob("*")], ["project", ".git"])
-
-    def test_the_queue_is_found_after_the_current_directory_moves(self):
-        self.orchestrate()
-        below = self.project / "src/deep"
-        below.mkdir(parents=True)
-        self.prompt(sent("from below"), cwd=str(below))
-        self.elsewhere = {"CLAUDE_PROJECT_DIR": str(self.project)}
-        self.prompt(sent("from outside"), cwd=str(self.home))
-        self.elsewhere = {"CLAUDE_PROJECT_DIR": str(self.home)}
-        self.prompt(sent("project folder without a queue"))
-        self.assertEqual(len(self.inbox()), 3)
-
-    def test_the_search_stops_at_the_top_of_the_worktree(self):
-        self.orchestrate()
-        worktree = self.project / "worktrees/one"
-        (worktree / "src").mkdir(parents=True)
-        (worktree / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
-        self.assertIsNone(self.prompt(sent("another worktree"), cwd=str(worktree / "src")))
-        self.assertEqual(self.inbox(), [])
-
-    def test_outside_git_only_the_folder_itself_is_searched(self):
-        (self.project / ".git").rmdir()
-        self.orchestrate()
-        below = self.project / "src"
-        below.mkdir()
-        self.assertIsNone(self.prompt(sent("below"), cwd=str(below)))
-        self.prompt(sent("in the folder"))
-        self.assertEqual(self.texts(), ["in the folder"])
-
-    def test_git_never_sees_the_queue_and_removes_it_with_the_worktree(self):
-        def git(*args, cwd=self.project):
-            return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True, timeout=20).stdout
-
-        (self.project / ".git").rmdir()
-        git("init")
-        git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--allow-empty", "-m", "start")
-        git("worktree", "add", "tree")
-        tree = self.project / "tree"
-        self.folder = tree / ".sessions/chat-1"
-        self.orchestrate()
-        # What Windows PowerShell 5.1 writes for '*' > .gitignore. Git can't read it.
-        (self.folder.parent / ".gitignore").write_bytes("*\r\n".encode("utf-16"))
-        self.prompt(sent("one"), cwd=str(tree))
-        self.assertEqual(self.texts(), ["one"])
-        self.assertEqual(git("status", "--porcelain", "--untracked-files=all", cwd=tree), "")
-        git("add", "--all", cwd=tree)
-        self.assertEqual(git("diff", "--cached", "--name-only", cwd=tree), "")
-        git("worktree", "remove", "tree")
-        self.assertFalse(tree.exists())
-
-    def test_an_existing_ignore_file_is_left_alone(self):
-        self.orchestrate()
-        ignore = self.folder.parent / ".gitignore"
-        self.prompt(sent("zero"))
-        self.assertEqual(ignore.read_text(encoding="utf-8"), "*\n")
-        ignore.write_text("# mine\n*\n", encoding="utf-8")
-        self.prompt(sent("one"))
-        self.assertEqual(ignore.read_text(encoding="utf-8"), "# mine\n*\n")
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def old(self, name, *files, days=31, root=None):
         folder = (root or self.folder.parent) / name
@@ -419,9 +356,9 @@ class QueueHook(unittest.TestCase):
             "UserPromptSubmit": None, "PostToolUse": "^mcp__codex_app__wait_threads$",
             "Stop": None, "SessionStart": "compact|resume"})
         self.orchestrate()
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=str(self.project),
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                    CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix(), PLUGIN_ROOT=str(PLUGIN))
-        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "chat-1", "cwd": str(self.home), "prompt": sent("hi")})
+        event = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "chat-1", "prompt": sent("hi")})
         for groups in hooks.values():
             command = groups[0]["hooks"][0]
             shells = [["bash", "-c", command["command"]]]

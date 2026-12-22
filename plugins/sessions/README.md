@@ -34,7 +34,7 @@ For one change, try “Own the CSV export feature, including tests and an indepe
 
 ## Turn on the hooks
 
-Small [hooks](../../docs/sessions.md#queue-and-hooks) save messages from your workers to a `.sessions` folder in your project, which Git ignores, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer.
+Small [hooks](../../docs/sessions.md#queue-and-hooks) save messages from your workers to a `.sessions` folder in your home folder, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer.
 
 - **Codex and the ChatGPT desktop app** skip the hooks until you approve each one under **Settings > Hooks**, or with `/hooks` in the CLI. Expect to approve them again after an update.
 - **Claude Code** runs them once the plugin is installed.
