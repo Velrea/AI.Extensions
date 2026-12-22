@@ -34,7 +34,7 @@ Workers: <session id> <session id>
 - Give each question and problem its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
 - Check a line off once the user has settled it or it needs nothing from them.
 - Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
-- Without file access, keep the same list in your notes.
+- If you can't write to the folder, messages aren't saved either. Tell the user once and keep the same list in your notes.
 
 ## Report
 
