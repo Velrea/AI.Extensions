@@ -24,7 +24,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 When a worker reports, read all of it and handle it in that turn:
 
-- Pass on every question it leaves for the user and every problem it found, in plain words. Say what goes wrong and how serious it is. If there is more than one question, list them all, then ask the first.
+- Pass on every question it leaves for the user and every problem it found, in plain words. Skip any question the user already answered in the worker's session. Say what goes wrong and how serious it is. If there is more than one question, list them all, then ask the first.
 - Record each problem outside the assignment wherever the project tracks them.
 - Never hold an item back for later, settle for the worst one or only point to a file.
 

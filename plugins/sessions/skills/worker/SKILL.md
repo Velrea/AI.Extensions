@@ -23,7 +23,7 @@ Own the assignment until it is merged and cleaned up. For research, return findi
 
 ## Report problems outside the assignment
 
-Leave them unfixed. In your final report, list every one: what goes wrong, how serious it is, where it is and whether you reproduced it. List every open question too. Never only count them, name the worst or point to a file.
+Leave them unfixed. When the pull request or research is ready, and before any merge, report every one: what goes wrong, how serious it is, where it is and whether you reproduced it. List every open question too. Report anything found later right away. Never only count them, name the worst or point to a file.
 
 ## When to involve the user
 

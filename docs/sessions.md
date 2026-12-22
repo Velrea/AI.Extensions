@@ -7,7 +7,7 @@ The plugin ships two Markdown skills. Each role works from its own instructions.
 
 Each group of related items gets one pull request, which keeps reviews few without letting one stuck item hold up the whole batch. The orchestrator orders and performs merges because it sees every pull request. Workers rebase because they know their own changes.
 
-Workers list every problem and open question in their final report, and the orchestrator passes them all on in the turn the report arrives. The user rarely reads a worker's session, so anything the orchestrator sets aside is lost, and a merge approved without it isn't an informed one.
+Workers list every problem and open question when their pull request or research is ready, before any merge, and the orchestrator passes them all on in the turn the report arrives. The user rarely reads a worker's session, so anything the orchestrator sets aside is lost, and a merge approved without it isn't an informed one.
 
 The four decision levels draw on [Fierce's delegation tree](https://fierceinc.com/this-is-how-to-ensure-new-managers-are-successful/) and [Michael Hyatt's five levels of delegation](https://fullfocus.co/the-five-levels-of-delegation/).
 
