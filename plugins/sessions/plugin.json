@@ -6,5 +6,10 @@
   "author": {
     "name": "Velrea"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json"
+    }
+  }
 }

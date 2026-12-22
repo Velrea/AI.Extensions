@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = \"Windows_NT\" ]; then python -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; else python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; fi",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/queue_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = \"Windows_NT\" ]; then python -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; else python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; fi",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/queue_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = \"Windows_NT\" ]; then python -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; else python3 -I \"${CLAUDE_PLUGIN_ROOT}/scripts/queue_hook.py\"; fi",
+            "commandWindows": "python -I \"$env:PLUGIN_ROOT/scripts/queue_hook.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

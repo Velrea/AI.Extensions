@@ -1,0 +1,154 @@
+"""Keep an orchestrator's queue complete. Python 3.9+, standard library.
+
+A session is an orchestrator once ~/.sessions/<session id>/queue.md exists. Without
+that file every event exits and writes nothing. The hook only appends to inbox.jsonl
+beside it. The orchestrator alone writes the queue.
+"""
+
+import datetime
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+# The first form is a message a session sent. The second is the app's note that a
+# session this one started has finished a turn. The third is Codex's sent message.
+SENT = re.compile(r'<cross-session-message\b[^>]*?\bfrom="([^"]+)"[^>]*>(.*?)(?:</cross-session-message>|\Z)', re.S)
+NOTE = re.compile(r'<system-reminder[^>]*>\s*(The session "[^\n]*? you started \(([^)\s]+)\).*?)(?:</system-reminder>|\Z)', re.S)
+CODEX = re.compile(r"<codex_delegation>\s*<source_thread_id>([^<]+)</source_thread_id>(.*?)(?:</codex_delegation>|\Z)", re.S)
+LIMIT = 6000
+
+
+def arrivals(text, workers):
+    """Yield (sender, text) for worker messages only, never the user's own words."""
+    for pattern in (SENT, CODEX):
+        for sender, body in pattern.findall(text):
+            if not workers or sender.strip() in workers:
+                yield sender.strip(), body.strip()
+    for body, sender in NOTE.findall(text):
+        yield sender, body.strip()
+
+
+def recorded(transcript, since):
+    """Yield text delivered to the session, including messages that arrived mid-turn."""
+    with open(transcript, encoding="utf-8", errors="replace") as lines:
+        for line in lines:
+            if not any(mark in line for mark in ("cross-session-message", "you started (", "codex_delegation")):
+                continue
+            try:
+                record = json.loads(line)
+                stamp = datetime.datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
+                if stamp.timestamp() < since or record.get("isSidechain"):
+                    continue
+                attached = record.get("attachment") or {}
+                if record["type"] == "user":
+                    content = record["message"]["content"]
+                elif attached.get("type") == "queued_command":
+                    content = attached["prompt"]
+                else:
+                    continue
+                if isinstance(content, str):
+                    content = [{"type": "text", "text": content}]
+                for part in content:
+                    if part.get("type") == "text":
+                        yield part["text"]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+
+
+class Queue:
+    def __init__(self, session):
+        folder = Path.home() / ".sessions" / session
+        self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
+        self.text = self.path.read_text(encoding="utf-8-sig")
+        self.workers = set(re.findall(r"[\w-]{8,}", " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text))))
+        made = self.path.stat()
+        self.since = getattr(made, "st_birthtime", made.st_ctime if os.name == "nt" else made.st_mtime)
+        if not self.inbox.exists():
+            self.append({"since": self.since})
+        self.entries = []
+        for row in self.inbox.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                row = json.loads(row)
+                if "since" in row:
+                    self.since = row["since"]
+                else:
+                    self.entries.append({key: row[key] for key in ("n", "from", "text")})
+            except (ValueError, KeyError, TypeError):
+                continue  # One damaged line must not hide the rest.
+
+    def append(self, row):
+        with open(self.inbox, "a", encoding="utf-8", newline="\n") as inbox:
+            inbox.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    def save(self, text):
+        """Append what is new and return its numbers."""
+        added = []
+        for sender, body in arrivals(text, self.workers):
+            if any((e["from"], e["text"]) == (sender, body) for e in self.entries):
+                continue
+            entry = {"n": max((e["n"] for e in self.entries), default=0) + 1, "from": sender, "text": body}
+            self.append(entry)
+            self.entries.append(entry)
+            added.append(entry["n"])
+        return added
+
+    def catch_up(self, transcript):
+        if transcript and os.path.isfile(transcript):
+            for text in recorded(transcript, self.since):
+                self.save(text)
+
+    def missing(self):
+        # A bare number such as #12 could be a pull request, so items are in-12.
+        listed = {int(n) for n in re.findall(r"\bin-(\d+)\b", self.text)}
+        return [e for e in self.entries if e["n"] not in listed]
+
+
+def numbers(ns):
+    return ", ".join(f"in-{n}" for n in ns)
+
+
+def context(name, text):
+    return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}
+
+
+def handle(event):
+    name, session = event["hook_event_name"], event["session_id"]
+    if event.get("agent_id") or not re.fullmatch(r"[\w-]+", session):
+        return None
+    if not (Path.home() / ".sessions" / session / "queue.md").is_file():
+        return None
+    queue = Queue(session)
+    if name == "UserPromptSubmit":
+        added = queue.save(event["prompt"])
+        if added:
+            return context(name, f"Saved to {queue.inbox} as {numbers(added)}. List it by number in {queue.path}.")
+    elif name == "Stop":
+        queue.catch_up(event.get("transcript_path"))
+        missing = queue.missing()
+        if missing and not event.get("stop_hook_active"):
+            return {"decision": "block", "reason": (
+                f"{numbers(e['n'] for e in missing)} in {queue.inbox} is not in {queue.path}. "
+                "List each number there as waiting or handled, then end the turn without another message.")}
+    elif name == "SessionStart" and event.get("source") in ("compact", "resume"):
+        queue.catch_up(event.get("transcript_path"))
+        waiting = [line for line in queue.text.splitlines() if line.strip() and not re.match(r"\s*- \[[xX]\]", line)]
+        text = f"Your queue, from {queue.path}:\n" + "\n".join(waiting)
+        if len(text) > LIMIT:
+            text = text[:LIMIT] + "\nCut short here. Read the rest in the file."
+        missing = queue.missing()
+        if missing:
+            text += f"\nNot in it yet, read them in {queue.inbox}: {numbers(e['n'] for e in missing)}"
+        return context(name, text)
+    return None
+
+
+if __name__ == "__main__":
+    # A failure here must never hold up a prompt or trap a session.
+    try:
+        answer = handle(json.loads(sys.stdin.buffer.read().decode("utf-8-sig")))
+        if answer:
+            print(json.dumps(answer))
+    except Exception as error:
+        print(f"sessions queue hook: {error!r}", file=sys.stderr)
