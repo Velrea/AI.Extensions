@@ -118,6 +118,8 @@ class QueueHook(unittest.TestCase):
         tree = self.project / "tree"
         self.folder = tree / ".sessions/chat-1"
         self.orchestrate()
+        # What Windows PowerShell 5.1 writes for '*' > .gitignore. Git can't read it.
+        (self.folder.parent / ".gitignore").write_bytes("*\r\n".encode("utf-16"))
         self.prompt(sent("one"), cwd=str(tree))
         self.assertEqual(self.texts(), ["one"])
         self.assertEqual(git("status", "--porcelain", "--untracked-files=all", cwd=tree), "")
@@ -152,6 +154,7 @@ class QueueHook(unittest.TestCase):
         os.utime(half / "inbox.jsonl")
         nested = self.old("nested", "queue.md")
         (nested / "inbox.jsonl").mkdir()
+        os.utime(nested / "inbox.jsonl", (0, 0))
         outside = self.old("outside", "queue.md", root=self.home)
         self.link(self.folder.parent / "link", outside)
         self.hook("Stop", stop_hook_active=False)

@@ -183,7 +183,8 @@ def clean(current):
 class Queue:
     def __init__(self, folder):
         ignore = folder.parent / ".gitignore"
-        if not ignore.exists():
+        # Git can't read the UTF-16 that Windows PowerShell writes, so check for the rule itself.
+        if not ignore.exists() or b"*" not in ignore.read_bytes().split():
             ignore.write_text("*\n", encoding="ascii")
         self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
         self.text = read(self.path)

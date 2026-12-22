@@ -17,7 +17,7 @@ Several workers can report while the user is considering one question. Raising e
 
 The queue is a text file the orchestrator writes, `.sessions/<session id>/queue.md`, in the folder its session was opened in. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
 
-`.sessions/.gitignore` contains `*`, so Git skips the whole folder without a change to the project's own ignore file. The skill writes it before the queue, because a commit could come before the first hook runs. The hooks add it if it's missing.
+`.sessions/.gitignore` contains `*`, so Git skips the whole folder without a change to the project's own ignore file. The skill writes it before the queue, because a commit could come before the first hook runs. The hooks add it if it's missing, or replace it if Git can't read the `*`, as when Windows PowerShell saves it as UTF-16.
 
 The hooks look for the queue in `CLAUDE_PROJECT_DIR`, which Claude Code sets, then in the current directory and each folder above it up to the top of the worktree. Outside a Git repository they don't look above the current directory. In a folder they can't write to, they save nothing, and the orchestrator tells the user once and keeps the list in its notes.
 
