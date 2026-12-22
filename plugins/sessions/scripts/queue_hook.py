@@ -1,40 +1,60 @@
 """Keep an orchestrator's queue complete. Python 3.9+, standard library.
 
 A session is an orchestrator once ~/.sessions/<session id>/queue.md exists. Without
-that file every event exits and writes nothing. The hook only appends to inbox.jsonl
+that file every event exits and writes nothing. The hook only adds to inbox.jsonl
 beside it. The orchestrator alone writes the queue.
 """
 
+import collections
 import datetime
+import html
 import json
 import os
 from pathlib import Path
 import re
 import sys
 
-# The first form is a message a session sent. The second is the app's note that a
-# session this one started has finished a turn. The third is Codex's sent message.
+# A message another session sent, in Claude Code and in Codex, then the desktop app's
+# note that a session this one started has finished a turn.
 SENT = re.compile(r'<cross-session-message\b[^>]*?\bfrom="([^"]+)"[^>]*>(.*?)(?:</cross-session-message>|\Z)', re.S)
+CODEX = re.compile(r"<codex_delegation>\s*<source_thread_id>([^<]+)</source_thread_id>.*?<input>(.*?)</input>\s*</codex_delegation>", re.S)
 NOTE = re.compile(r'<system-reminder[^>]*>\s*(The session "[^\n]*? you started \(([^)\s]+)\).*?)(?:</system-reminder>|\Z)', re.S)
-CODEX = re.compile(r"<codex_delegation>\s*<source_thread_id>([^<]+)</source_thread_id>(.*?)(?:</codex_delegation>|\Z)", re.S)
 LIMIT = 6000
 
 
 def arrivals(text, workers):
-    """Yield (sender, text) for worker messages only, never the user's own words."""
-    for pattern in (SENT, CODEX):
-        for sender, body in pattern.findall(text):
-            if not workers or sender.strip() in workers:
-                yield sender.strip(), body.strip()
+    """Yield (sender, text) for each worker message, never the user's own words.
+
+    Anyone can send a message, so the queue's Workers line decides whose count. With no
+    line, all do. A note is only ever about a session this one started.
+    """
+    sent = SENT.findall(text) + [(sender, html.unescape(body)) for sender, body in CODEX.findall(text)]
+    for sender, body in sent:
+        if not workers or sender in workers:
+            yield sender, body.strip()
     for body, sender in NOTE.findall(text):
         yield sender, body.strip()
+
+
+def polled(response):
+    """Yield (sender, text, turn) for each finished turn in a Codex wait_threads result."""
+    for part in response["content"]:
+        try:
+            polls = json.loads(part["text"])["polls"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        for poll in polls:
+            turn = poll.get("latestTurn") or {}
+            if turn.get("status") not in (None, "inProgress"):
+                said = (poll.get("latestAssistantMessage") or {}).get("text") or ""
+                yield poll["thread"]["id"], said.strip() or f"Turn {turn['status']} without a message.", turn["id"]
 
 
 def recorded(transcript, since):
     """Yield text delivered to the session, including messages that arrived mid-turn."""
     with open(transcript, encoding="utf-8", errors="replace") as lines:
         for line in lines:
-            if not any(mark in line for mark in ("cross-session-message", "you started (", "codex_delegation")):
+            if not any(mark in line for mark in ("cross-session-message", "you started (")):
                 continue
             try:
                 record = json.loads(line)
@@ -74,7 +94,7 @@ class Queue:
                 if "since" in row:
                     self.since = row["since"]
                 else:
-                    self.entries.append({key: row[key] for key in ("n", "from", "text")})
+                    self.entries.append({"n": row["n"], "from": row["from"], "text": row["text"], "turn": row.get("turn")})
             except (ValueError, KeyError, TypeError):
                 continue  # One damaged line must not hide the rest.
 
@@ -82,22 +102,23 @@ class Queue:
         with open(self.inbox, "a", encoding="utf-8", newline="\n") as inbox:
             inbox.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    def save(self, text):
-        """Append what is new and return its numbers."""
-        added = []
-        for sender, body in arrivals(text, self.workers):
-            if any((e["from"], e["text"]) == (sender, body) for e in self.entries):
-                continue
-            entry = {"n": max((e["n"] for e in self.entries), default=0) + 1, "from": sender, "text": body}
-            self.append(entry)
-            self.entries.append(entry)
-            added.append(entry["n"])
-        return added
+    def save(self, sender, text, turn=None):
+        entry = {"n": max((e["n"] for e in self.entries), default=0) + 1, "from": sender, "text": text, "turn": turn}
+        self.append(entry)
+        self.entries.append(entry)
+        return entry["n"]
 
     def catch_up(self, transcript):
-        if transcript and os.path.isfile(transcript):
-            for text in recorded(transcript, self.since):
-                self.save(text)
+        """Save what the transcript holds and the inbox does not, counting repeats."""
+        if not transcript or not os.path.isfile(transcript):
+            return
+        known = collections.Counter((e["from"], e["text"]) for e in self.entries)
+        for text in recorded(transcript, self.since):
+            for message in arrivals(text, self.workers):
+                if known[message]:
+                    known[message] -= 1
+                else:
+                    self.save(*message)
 
     def missing(self):
         # A bare number such as #12 could be a pull request, so items are in-12.
@@ -113,6 +134,12 @@ def context(name, text):
     return {"hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}
 
 
+def saved(queue, name, added):
+    if added:
+        return context(name, f"Saved to {queue.inbox} as {numbers(added)}. List it by number in {queue.path}.")
+    return None
+
+
 def handle(event):
     name, session = event["hook_event_name"], event["session_id"]
     if event.get("agent_id") or not re.fullmatch(r"[\w-]+", session):
@@ -121,17 +148,19 @@ def handle(event):
         return None
     queue = Queue(session)
     if name == "UserPromptSubmit":
-        added = queue.save(event["prompt"])
-        if added:
-            return context(name, f"Saved to {queue.inbox} as {numbers(added)}. List it by number in {queue.path}.")
-    elif name == "Stop":
+        return saved(queue, name, [queue.save(*message) for message in arrivals(event["prompt"], queue.workers)])
+    if name == "PostToolUse":
+        seen = {(e["from"], e["turn"]) for e in queue.entries}
+        return saved(queue, name, [queue.save(*result) for result in polled(event["tool_response"])
+                                   if (result[0], result[2]) not in seen])
+    if name == "Stop":
         queue.catch_up(event.get("transcript_path"))
         missing = queue.missing()
         if missing and not event.get("stop_hook_active"):
             return {"decision": "block", "reason": (
-                f"{numbers(e['n'] for e in missing)} in {queue.inbox} is not in {queue.path}. "
-                "List each number there as waiting or handled, then end the turn without another message.")}
-    elif name == "SessionStart" and event.get("source") in ("compact", "resume"):
+                f"Not yet in {queue.path}: {numbers(e['n'] for e in missing)}. Read them in {queue.inbox}, list each "
+                "number as waiting or handled, then end the turn without another message.")}
+    if name == "SessionStart" and event.get("source") in ("compact", "resume"):
         queue.catch_up(event.get("transcript_path"))
         waiting = [line for line in queue.text.splitlines() if line.strip() and not re.match(r"\s*- \[[xX]\]", line)]
         text = f"Your queue, from {queue.path}:\n" + "\n".join(waiting)

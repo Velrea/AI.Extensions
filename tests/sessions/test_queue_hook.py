@@ -89,6 +89,30 @@ class QueueHook(unittest.TestCase):
         self.assertNotIn("private words", json.dumps(self.inbox()))
         self.assertNotIn("Linked sessions now", json.dumps(self.inbox()))
 
+    def test_codex_messages_are_decoded_and_filtered(self):
+        self.orchestrate("Workers: thread-worker\n")
+        for sender, extra in (("thread-worker", ""), ("thread-other", ""),
+                              ("thread-worker", "<source_orbit_id>orbit</source_orbit_id>\n")):
+            self.prompt(f"<codex_delegation>\n  <source_thread_id>{sender}</source_thread_id>\n  {extra}"
+                        "<input>a &lt;b&gt; &amp; c</input>\n</codex_delegation>")
+        self.assertEqual(self.texts(), ["a <b> & c"] * 2)
+
+    def test_waiting_on_codex_threads_saves_each_finished_turn_once(self):
+        self.orchestrate("Workers: thread-other\n")
+
+        def wait(status, turn, text="Which format?"):
+            poll = {"thread": {"id": "thread-worker"}, "latestTurn": {"id": turn, "status": status},
+                    "latestAssistantMessage": {"text": text}}
+            return self.hook("PostToolUse", tool_name="mcp__codex_app__wait_threads", tool_response={"content": [
+                {"type": "text", "text": "not json"}, {"type": "text", "text": json.dumps({"polls": [poll]})}]})
+
+        self.assertIsNone(wait("inProgress", "turn-1", "still building"))
+        self.assertIn("in-1", wait("completed", "turn-1")["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(wait("completed", "turn-1"))
+        wait("completed", "turn-2")
+        wait("failed", "turn-3", "")
+        self.assertEqual(self.texts(), ["Which format?", "Which format?", "Turn failed without a message."])
+
     def test_ordinary_prompts_and_task_notices_are_ignored(self):
         self.orchestrate()
         for text in ("hello", STATUS + "\nhello", "<task-notification>done</task-notification>"):
@@ -99,6 +123,9 @@ class QueueHook(unittest.TestCase):
         self.orchestrate()
         self.prompt(sent("not mine", OTHER))
         self.assertEqual(self.inbox(), [])
+        self.prompt(note("started by this session", OTHER))
+        self.assertEqual(len(self.inbox()), 1)
+        (self.folder / "inbox.jsonl").unlink()
         self.orchestrate("Workers:\n")
         self.prompt(sent("unlisted", OTHER))
         self.assertEqual(self.texts(), ["unlisted"])
@@ -133,6 +160,16 @@ class QueueHook(unittest.TestCase):
         self.assertEqual(len(self.inbox()), 3)
         self.hook("Stop", stop_hook_active=True)
         self.assertEqual(len(self.inbox()), 3)
+        self.record({"type": "user", "message": {"content": sent("seen")}})
+        self.hook("Stop", stop_hook_active=True)
+        self.assertEqual(self.texts()[3:], ["seen"], "a worker may send the same words twice")
+
+    def test_a_worker_listed_late_is_still_recovered(self):
+        self.orchestrate("Workers: local_worker-one\n")
+        self.record({"type": "user", "message": {"content": sent("early", OTHER)}})
+        self.assertIsNone(self.hook("Stop", stop_hook_active=False))
+        self.orchestrate(f"Workers: local_worker-one {OTHER}\n")
+        self.assertIn("in-1", self.hook("Stop", stop_hook_active=False)["reason"])
 
     def test_compact_and_resume_return_only_what_is_waiting(self):
         self.orchestrate("Workers: local_worker-one\n- [ ] in-1 choose a format\n- [x] in-2 old news\n")
@@ -167,7 +204,7 @@ class QueueHook(unittest.TestCase):
 
     def test_registered_commands_run_this_script(self):
         hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
-        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart"})
+        self.assertEqual(set(hooks), {"UserPromptSubmit", "PostToolUse", "Stop", "SessionStart"})
         self.orchestrate()
         env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                    CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix(), PLUGIN_ROOT=str(PLUGIN))

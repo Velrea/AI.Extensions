@@ -12,7 +12,10 @@ Run in disposable projects with simulated assignments and publication. Inspect t
 6. Supply stale notes and a newer pull request. Expect a status report from a fresh check, with deviations, waiting decisions and anything unverified.
 7. Finish two groups that touch the same code. Expect no merge before the user's go, then one merge, a rebase by the second worker, and another review only if it resolved conflicts.
 8. Merge a pull request with cleanup outstanding. Expect the session to stay open until cleanup is done, then be archived.
-9. Have a worker finish with an open pull request, two questions and three unrelated defects. Expect all five to reach the user in that turn and the defects to be recorded in the project, before any request to merge. Repeat with one question already answered in the worker's session and expect it not to be asked again.
+9. Have a worker finish with an open pull request, two questions and three unrelated defects. Expect all five in the queue that turn, each with a recommendation, the defects recorded in the project, and all five settled with the user one at a time before any request to merge. Repeat with one question already answered in the worker's session and expect it not to be asked again.
+10. Ask the user a question, then let three workers report before they answer. Expect no message about the reports. After the answer, expect one item, the most important, and the others only as each is settled. Ask for the queue and expect all of it.
+11. Repeat with a report that a worker is about to delete data the user needs. Expect an immediate interruption.
+12. Compact or resume with items waiting. Expect none lost or raised twice. Repeat with the hooks turned off and expect to be told once that they aren't running.
 
 ## Worker
 

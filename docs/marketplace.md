@@ -7,12 +7,12 @@ After [installation](../README.md#install), select a skill by its full name. For
 | [Project](../plugins/project/skills/) | `work`, `idea`, `decide`, `document`, `groom` | A large repository can be groomed one area at a time when delegation is unavailable. |
 | [General](../plugins/general/skills/) | `handoff` | Writes under `.codex/handoffs/` in Codex or `.claude/handoffs/` in Claude Code. The client needs permission to write there and delete the handoff when resuming. |
 | [Mermaid](../plugins/mermaid/skills/) | `render` | The [renderer](mermaid.md) uses Node.js and a Chromium-based browser. Visual review requires image access. |
-| [Sessions](../plugins/sessions/skills/) | `orchestrator`, `worker` | Dispatch, messaging and independent review depend on [client controls](sessions.md#operating-limits). |
+| [Sessions](../plugins/sessions/skills/) | `orchestrator`, `worker` | Dispatch, messaging and independent review depend on [client controls](sessions.md#operating-limits). The [hooks](sessions.md#queue-and-hooks) need Python 3.9 or newer and, in Codex, your approval. |
 | [Workshop](../plugins/workshop/skills/) | `interview`, `riff`, `converge` | Options can be presented in chat without a dedicated question tool. |
 
 ## Packaging
 
-The [Codex catalog](../.agents/plugins/marketplace.json) and [Claude Code catalog](../.claude-plugin/marketplace.json) point to the same plugin directories. Each directory contains a root Agent Plugins 1.0 `plugin.json` for Codex, a matching `.claude-plugin/plugin.json` for Claude Code and one shared `skills/` tree. Bump both versions together.
+The [Codex catalog](../.agents/plugins/marketplace.json) and [Claude Code catalog](../.claude-plugin/marketplace.json) point to the same plugin directories. Each directory contains a root Agent Plugins 1.0 `plugin.json` for Codex, except Sessions, which uses [`.codex-plugin/plugin.json`](sessions.md#portable-release) so that its hooks load. Each also has a matching `.claude-plugin/plugin.json` for Claude Code and one shared `skills/` tree. Bump both versions together.
 
 Each skill's [`description`](https://agentskills.io/specification#description-field) explains what the skill does and when to use it. Both clients can read this field. Some skills also include an `argument-hint` for Claude Code's command menu.
 

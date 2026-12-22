@@ -1,0 +1,9 @@
+{
+  "name": "sessions",
+  "version": "0.15.0",
+  "description": "Coordinate independent assignments across chats or own a single change through review and delivery.",
+  "author": {
+    "name": "Velrea"
+  },
+  "license": "MIT"
+}
