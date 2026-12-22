@@ -1,7 +1,6 @@
 ---
 name: interview
-description: "Interviews the user, one question at a time, until what they want is understood."
-when_to_use: "The user asks to be interviewed, or to clarify, flesh out, or think through what they want."
+description: "Use when the user asks for an interview or help clarifying what they want. Ask one question at a time."
 argument-hint: "[the idea, ask, or item to interview on]"
 ---
 

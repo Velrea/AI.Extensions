@@ -12,7 +12,9 @@ After [installation](../README.md#install), select a skill by its full name. For
 
 ## Packaging
 
-The [Codex catalog](../.agents/plugins/marketplace.json) and [Claude Code catalog](../.claude-plugin/marketplace.json) point to the same plugin directories. Each directory contains a root Agent Plugins 1.0 `plugin.json` for Codex, a matching `.claude-plugin/plugin.json` for Claude Code and one shared `skills/` tree. Bump both versions together. Put the task in the skill description so clients can show it without reading `when_to_use`.
+The [Codex catalog](../.agents/plugins/marketplace.json) and [Claude Code catalog](../.claude-plugin/marketplace.json) point to the same plugin directories. Each directory contains a root Agent Plugins 1.0 `plugin.json` for Codex, a matching `.claude-plugin/plugin.json` for Claude Code and one shared `skills/` tree. Bump both versions together.
+
+Each skill's [`description`](https://agentskills.io/specification#description-field) explains what the skill does and when to use it. Both clients can read this field. Some skills also include an `argument-hint` for Claude Code's command menu.
 
 ## Verification
 

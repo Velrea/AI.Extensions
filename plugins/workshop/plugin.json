@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "workshop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Draws out what the user wants, builds on their ideas, and helps them choose.",
   "author": {
     "name": "Velrea"

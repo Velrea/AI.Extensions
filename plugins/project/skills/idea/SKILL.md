@@ -1,7 +1,6 @@
 ---
 name: idea
-description: "Captures and triages ideas."
-when_to_use: "The user asks to capture or note an idea, or to triage ideas."
+description: "Use when asked to capture an idea for later or triage saved ideas by deciding which to promote, drop, or keep."
 ---
 
 An idea is something that might be worth doing, with no commitment. Each is one file in `docs/ideas/`, or the folder `AGENTS.md` records instead, named for the idea.

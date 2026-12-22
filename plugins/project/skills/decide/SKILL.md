@@ -1,7 +1,6 @@
 ---
 name: decide
-description: "Records a major decision: a hard call between real alternatives, and why this route won."
-when_to_use: "A hard call between real alternatives, one that needed a real evaluation, has just been settled, or the user asks to record a decision."
+description: "Use when asked to record a decision or after settling a difficult choice between real alternatives. Document what was chosen and why."
 ---
 
 A decision record holds a major decision that still binds: what was chosen, the alternatives investigated, and why this one won. Each is one file in `docs/decisions/`, or the folder `AGENTS.md` records instead, named for the decision, never numbered. One record holds one decision.

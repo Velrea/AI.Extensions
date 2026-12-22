@@ -1,7 +1,6 @@
 ---
 name: handoff
-description: "Writes a handoff where it can be found again, once, and resumes from one."
-when_to_use: "The user asks for a handoff, or passes a handoff file to resume from."
+description: "Use when asked to write a one-time project handoff or resume work from a handoff file."
 argument-hint: "[handoff file to resume from]"
 ---
 

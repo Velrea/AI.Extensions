@@ -1,7 +1,6 @@
 ---
 name: converge
-description: "Settles a choice with the user through rounds of options."
-when_to_use: "The user asks for options, variations, or alternatives to choose among, or work reaches a choice between things that can be shown."
+description: "Use when asked for options or when a choice can be shown through concrete examples. Refine the alternatives with the user until they choose."
 argument-hint: "[what to converge on]"
 ---
 

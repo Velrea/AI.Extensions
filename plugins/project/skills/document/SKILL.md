@@ -1,7 +1,6 @@
 ---
 name: document
-description: "Writes and updates a repository's README, AGENTS.md, and high-level documents in docs/."
-when_to_use: "Adding or changing documentation."
+description: "Use when writing or updating repository documentation, including README.md, AGENTS.md, and high-level guides."
 ---
 
 Code is the source of truth. Documents describe code that exists, as it is now, at a high level. Design for code not yet written belongs in the work item that builds it. Go into detail only where reading the code would not make it obvious how something works, such as a mechanism that spans several parts or a data format other code relies on. Where a flow or a structure is involved, prefer a diagram: a small picture conveys what paragraphs of text struggle to.

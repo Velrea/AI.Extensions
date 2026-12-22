@@ -1,7 +1,6 @@
 ---
 name: riff
-description: "Use when asked to riff on an idea or think it through together before taking action. Skip small questions."
-when_to_use: "The user shares an idea or line of thinking big enough to work through and asks what you think, without asking for anything to be done yet, or asks to riff or bounce ideas around. Never a small question."
+description: "Use when asked to riff, bounce ideas around, or give feedback on a substantial idea before taking action. Skip quick questions."
 argument-hint: "[the idea]"
 ---
 
