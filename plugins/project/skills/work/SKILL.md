@@ -1,6 +1,6 @@
 ---
 name: work
-description: "Creates, lists, and finishes committed work items."
+description: "Use when starting or finishing work described by an item, creating a work item, promoting an idea, or listing what is ready."
 when_to_use: "Starting on the work an item describes, even when the user only asks to build it, or the user asks to create a work item or promote an idea, or asks what is ready."
 ---
 

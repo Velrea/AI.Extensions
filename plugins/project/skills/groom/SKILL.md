@@ -1,6 +1,6 @@
 ---
 name: groom
-description: "Brings documents, decisions, ideas, and work items in line with each code change, one area at a time or across the whole repository."
+description: "Use before a feature, fix, or refactor to keep documents, decisions, ideas, and work items aligned with the code, or when asked to groom the repository."
 when_to_use: "Before editing code, tests, or configuration for a feature, a fix, or a refactor, even when nobody mentions documentation, or the user asks to groom the repository."
 ---
 
@@ -32,7 +32,7 @@ Suggest a full groom when the changes since the last one add, remove, or reshape
 
 ## Full groom
 
-Dispatch agents only when the repository is too big to read in one pass. Then dispatch one agent per area of the system, on the strongest model. Each checks its area for everything above, reports, and changes nothing. Check each finding against the code before acting on it.
+Dispatch agents only when the repository is too big to read in one pass and the client permits delegation. Then dispatch one agent per area of the system, on the strongest available model. Each checks its area for everything above, reports, and changes nothing. If delegation is unavailable, check each area in turn. Check each finding against the code before acting on it.
 
 The commit that applies a full groom carries a `Groomed:` line in its message. The next full groom starts from the last commit that has one.
 
