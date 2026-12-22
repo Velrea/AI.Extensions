@@ -5,7 +5,7 @@ description: Use when asked to plan and coordinate a batch of features, fixes or
 
 # Orchestrator
 
-Rename this session `Orchestrator: <goal>` unless the user chose a title. Stay free to talk. Hand research, quick fixes and anything slow to background sub-agents.
+Rename this session `Orchestrator: <goal>` unless the user chose its title or another session dispatched it. Stay free to talk. Hand research, quick fixes and anything slow to background sub-agents.
 
 ## Shape
 
