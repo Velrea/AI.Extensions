@@ -15,8 +15,9 @@ import re
 import sys
 
 # A message another session sent, in Claude Code and in Codex, and the wrapper around the
-# desktop app's note that a session this one started has finished a turn.
-TAG = re.compile(r"<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
+# desktop app's note that a session this one started has finished a turn. Each of these
+# tags starts a line. One in the middle of a line is only being mentioned.
+TAG = re.compile(r"(?m)^[ \t]*<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
 NOTE = re.compile(r'The session "[^\n]*? you started \(([^)\s]+)\)')
 LIMIT = 6000
 
@@ -50,6 +51,13 @@ def blocks(text):
         at = end + 1
 
 
+def counts(names, workers):
+    """Is one of these ids on the Workers line, however it is written, or no id at all?"""
+    if not re.search(r"(?=[\w-]*\d)[\w-]{8,}", workers):
+        return True
+    return any(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", workers) for name in names)
+
+
 def arrivals(text, workers):
     """Yield (sender, text) for each worker message, never the user's own words.
 
@@ -64,11 +72,11 @@ def arrivals(text, workers):
             continue
         if tag == "codex_delegation":
             names = re.findall(r"<source_thread_id>([^<]+)</source_thread_id>", body)[:1]
-            body = html.unescape(body.partition("<input>")[2].rpartition("</input>")[0]).strip()
+            body = html.unescape(body.partition("<input>")[2].rpartition("</input>")[0] or body).strip()
         else:
             # Command-line sessions put their id in from-session and an address in from.
             names = re.findall(r'\bfrom(?:-session)?="([^"]+)"', attributes)
-        if names and (not workers or workers.intersection(names)):
+        if names and counts(names, workers):
             yield names[0], body
 
 
@@ -129,7 +137,7 @@ class Queue:
         folder = Path.home() / ".sessions" / session
         self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
         self.text = read(self.path)
-        self.workers = set(re.split(r"[\s,]+", " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text)))) - {""}
+        self.workers = " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text))
         made = self.path.stat()
         self.since = getattr(made, "st_birthtime", made.st_ctime if os.name == "nt" else made.st_mtime)
         if not self.inbox.exists():

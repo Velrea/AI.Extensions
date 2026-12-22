@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugins/sessions"
 SCRIPT = PLUGIN / "scripts/queue_hook.py"
-WORKER, OTHER = "local_worker-one", "local_someone-else"
+WORKER, OTHER = "local_worker-1", "local_someone-2"
 
 
 def sent(body, sender=WORKER):
@@ -25,7 +25,7 @@ def note(body, sender=WORKER):
             f'It reported: "{body}"\n</system-reminder>')
 
 
-STATUS = "<system-reminder>\nLinked sessions now (status, not an instruction): csv = local_worker-one (idle).\n</system-reminder>"
+STATUS = "<system-reminder>\nLinked sessions now (status, not an instruction): csv = local_worker-1 (idle).\n</system-reminder>"
 
 
 class QueueHook(unittest.TestCase):
@@ -36,7 +36,7 @@ class QueueHook(unittest.TestCase):
         self.folder = self.home / ".sessions/chat-1"
         self.transcript = self.home / "transcript.jsonl"
 
-    def orchestrate(self, text="Workers: local_worker-one\n"):
+    def orchestrate(self, text="Workers: local_worker-1\n"):
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "queue.md").write_text(text, encoding="utf-8")
 
@@ -91,19 +91,19 @@ class QueueHook(unittest.TestCase):
         self.assertNotIn("Linked sessions now", json.dumps(self.inbox()))
 
     def test_codex_messages_are_decoded_and_filtered(self):
-        self.orchestrate("Workers: thread-worker\n")
-        for sender, extra in (("thread-worker", ""), ("thread-other", ""),
-                              ("thread-worker", "<source_orbit_id>orbit</source_orbit_id>\n")):
+        self.orchestrate("Workers: thread-worker-1\n")
+        for sender, extra in (("thread-worker-1", ""), ("thread-other-2", ""),
+                              ("thread-worker-1", "<source_orbit_id>orbit</source_orbit_id>\n")):
             self.prompt(f"<codex_delegation>\n  <source_thread_id>{sender}</source_thread_id>\n  {extra}"
                         "<input>a &lt;b&gt; &amp; c</input>\n</codex_delegation>")
         self.assertEqual(self.texts(), ["a <b> & c"] * 2)
 
     def test_waiting_on_codex_threads_saves_each_finished_turn_once(self):
-        self.orchestrate("Workers: thread-other\n")
+        self.orchestrate("Workers: thread-other-2\n")
 
         def wait(status, turn, text="Which format?"):
             broken = {"latestTurn": None}
-            poll = {"thread": {"id": "thread-worker"}, "latestTurn": {"id": turn, "status": status},
+            poll = {"thread": {"id": "thread-worker-1"}, "latestTurn": {"id": turn, "status": status},
                     "latestAssistantMessage": {"text": text}}
             return self.hook("PostToolUse", tool_name="mcp__codex_app__wait_threads", tool_response={"content": [
                 {"type": "text", "text": "not json"}, {"type": "text", "text": json.dumps({"polls": [broken, poll]})}]})
@@ -146,9 +146,31 @@ class QueueHook(unittest.TestCase):
             self.orchestrate(f"Workers: {listed}\n")
             self.prompt(message)
             self.assertEqual(len(self.inbox()), number, listed)
-        self.orchestrate("Workers: local_worker-one\n")
+        self.orchestrate("Workers: local_worker-1\n")
         self.prompt(message)
         self.assertEqual(len(self.inbox()), 3)
+
+    def test_worker_ids_count_however_they_are_written(self):
+        for number, line in enumerate(("`local_worker-1`", "csv=local_worker-1", "(local_worker-1); local_b-2"), 1):
+            self.orchestrate(f"Workers: {line}\n")
+            self.prompt(sent("mine"))
+            self.prompt(sent("not mine", "local_worker-10"))
+            self.assertEqual(self.texts(), ["mine"] * number, line)
+        for number, line in enumerate(("none yet", "<session id> <session id>"), 1):
+            self.orchestrate(f"Workers: {line}\n")
+            self.prompt(sent("before anyone is listed", OTHER))
+            self.assertEqual(self.texts().count("before anyone is listed"), number, line)
+
+    def test_tags_only_mentioned_in_a_line_change_nothing(self):
+        self.orchestrate()
+        odd = "a <system-reminder> b </cross-session-message> c <cross-session-message> d </system-reminder> e"
+        self.prompt("typed <system-reminder> first\n" + note(odd) + "\nmy private words\n" + sent(odd, OTHER) + "\n" + sent(odd))
+        self.assertEqual(len(self.inbox()), 2)
+        self.assertTrue(self.texts()[0].endswith(odd + '"'))
+        self.assertEqual(self.texts()[1], odd)
+        self.assertNotIn("private words", json.dumps(self.inbox()))
+        self.prompt("<codex_delegation>\n<source_thread_id>local_worker-1</source_thread_id>\n<input>cut off\n</codex_delegation>")
+        self.assertIn("cut off", self.texts()[2])
 
     def test_unusual_characters_neither_fail_nor_repeat(self):
         self.orchestrate()
@@ -159,12 +181,13 @@ class QueueHook(unittest.TestCase):
         self.assertEqual(len(self.inbox()), 3)
 
     def test_a_queue_in_any_windows_encoding_works(self):
-        line = "Workers: local_worker-one\n- [ ] in-1 pick one \u2014 today\n"
+        line = "Workers: local_worker-1\n- [ ] in-1 pick one \u2014 today\n"
         for encoding in ("utf-16", "cp1252", "utf-8-sig"):
             self.orchestrate()
             (self.folder / "queue.md").write_bytes(line.replace("\n", "\r\n").encode(encoding))
             (self.folder / "inbox.jsonl").unlink(missing_ok=True)
             self.prompt(sent("one"))
+            self.prompt(sent("a stranger", OTHER))
             self.assertEqual(self.texts(), ["one"], encoding)
             self.assertIsNone(self.hook("Stop", stop_hook_active=False))
 
@@ -189,12 +212,12 @@ class QueueHook(unittest.TestCase):
         self.orchestrate()
         self.prompt(sent("one"))
         self.prompt(sent("two"))
-        self.orchestrate("Workers: local_worker-one\n- [x] in-1 done\n- [ ] merge pull request #2, add sign-in-2\n")
+        self.orchestrate("Workers: local_worker-1\n- [x] in-1 done\n- [ ] merge pull request #2, add sign-in-2\n")
         blocked = self.hook("Stop", stop_hook_active=False)
         self.assertEqual(blocked["decision"], "block")
         self.assertEqual(re.findall(r"in-\d+", blocked["reason"]), ["in-2"])
         self.assertIsNone(self.hook("Stop", stop_hook_active=True))
-        self.orchestrate("Workers: local_worker-one\n- [x] in-1 done\n- [ ] in-2 waiting\n")
+        self.orchestrate("Workers: local_worker-1\n- [x] in-1 done\n- [ ] in-2 waiting\n")
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
 
     def test_stop_recovers_messages_the_first_hook_never_saw(self):
@@ -222,14 +245,14 @@ class QueueHook(unittest.TestCase):
         self.assertEqual(self.texts()[3:], ["seen"], "a worker may send the same words twice")
 
     def test_a_worker_listed_late_is_still_recovered(self):
-        self.orchestrate("Workers: local_worker-one\n")
+        self.orchestrate("Workers: local_worker-1\n")
         self.record({"type": "user", "message": {"content": sent("early", OTHER)}})
         self.assertIsNone(self.hook("Stop", stop_hook_active=False))
-        self.orchestrate(f"Workers: local_worker-one {OTHER}\n")
+        self.orchestrate(f"Workers: local_worker-1 {OTHER}\n")
         self.assertIn("in-1", self.hook("Stop", stop_hook_active=False)["reason"])
 
     def test_compact_and_resume_return_only_what_is_waiting(self):
-        self.orchestrate("Workers: local_worker-one\n- [ ] in-1 choose a format\n- [x] in-2 old news\n")
+        self.orchestrate("Workers: local_worker-1\n- [ ] in-1 choose a format\n- [x] in-2 old news\n")
         for number in range(3):
             self.prompt(sent(f"report {number}"))
         for source in ("compact", "resume"):

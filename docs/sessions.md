@@ -32,6 +32,7 @@ A hook that fails lets the session continue. These gaps remain:
 
 - A message that arrives in a turn the user interrupts is saved at the next `Stop`, compact or resume.
 - The Claude desktop app can shorten its note that a session finished. The inbox holds what the note said, and the orchestrator opens the session for the rest.
+- Worker messages are found by their tags. If a message has a stray closing tag on a line of its own, the inbox loses the text after it. If the closing tag is missing, the text after the message is saved with it.
 - On Linux, a message that arrives in the turn that creates the queue can be missed if the queue is edited again before that turn ends.
 - `Stop` recovery reads the Claude Code transcript, whose format isn't documented. Clearing or forking a session starts a new id without a queue.
 
