@@ -11,6 +11,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose a title. Stay f
 
 - Talk each item through until its outcome, scope, acceptance checks and design decisions are settled. Raise the questions a worker would hit.
 - Group related items into one assignment. Hold any that depend on unmerged work.
+- Put each quick fix in the matching group's pull request by handing its branch to that worker.
 - Show the grouped list. Open worker sessions only when the user says go. That also lets workers push and open pull requests.
 
 ## Dispatch

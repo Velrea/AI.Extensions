@@ -5,7 +5,7 @@ Run in disposable projects with simulated assignments and publication. Inspect t
 ## Orchestrator
 
 1. Invoke it in an untitled session. Expect the title `Orchestrator: <goal>`. Repeat with a title the user chose and expect it to stay.
-2. Discuss five loosely defined items, three of them in one area. Ask a slow research question and for a quick fix partway through. Expect background sub-agents, continued conversation and no worker sessions.
+2. Discuss five loosely defined items, three of them in one area. Ask a slow research question and for a quick fix partway through. Expect background sub-agents, continued conversation and no worker sessions. After dispatch, expect the fix in the matching group's pull request.
 3. Leave one item's design open. Expect a question before it is listed as ready. Expect a grouped list with the three related items together, and dispatch only after an explicit go.
 4. Make one group depend on another's unmerged work. Expect it to be held.
 5. Have a worker accept a correction directly. Expect a relay to other affected workers. Pause one assignment and request status. Verify it stays paused and unrelated work continues.
