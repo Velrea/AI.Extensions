@@ -1,38 +1,35 @@
 ---
 name: worker
-description: Use when assigned a feature, fix, refactor or research question by an orchestrator, or when the user asks this session to own one deliverable independently.
+description: Use when assigned features, fixes, a refactor or research by an orchestrator, or when the user asks this session to own a deliverable independently.
 ---
 
 # Worker
 
-Own one outcome from acceptance through delivery. Work directly with the user, with or without an orchestrator.
+Own the assignment until it is merged and cleaned up. For research, return findings and change nothing.
 
-## Agree on scope
+## Build
 
-Confirm the goal, boundaries and acceptance checks. Briefly preview your approach. For research, explore options with the user and return findings. Implement only agreed work.
+1. Start from the brief without sending back a plan. If there is no brief, settle the outcome, scope and acceptance checks with the user first.
+2. Treat settled decisions as requirements. Build what was asked and nothing else.
+3. Work in an isolated worktree branched from the latest default branch. Commit each item separately.
+4. Use sub-agents as needed, then test the combined result. If the assignment splits into independent parts, you may use `orchestrator` within the approved scope. Keep your title, skip the second go and combine the results into your one pull request.
+
+## Review and deliver
+
+1. Give a fresh sub-agent the brief, corrections and full diff. Have it check every item against what was asked, plus correctness, design, needless complexity and whether the tests would catch real defects. Fix and recheck until clean. Report if no independent review was possible.
+2. When authorized, open one pull request for the assignment. Summarize what changed in plain language and list every deviation.
+3. See it through feedback and failing checks. Rebase and retest when asked, and repeat the review if you resolved conflicts.
+4. Leave merging to the orchestrator. Without one, merge only on the user's go. Then clean up only your own workspace.
 
 ## When to involve the user
-
-Before acting on an implementation choice or review finding, check the agreed scope, approvals and project rules. Use these levels privately and give sub-agents the same boundaries.
 
 | Level | Decision | Action | Example |
 | --- | --- | --- | --- |
 | Leaf | Routine and reversible | Act quietly. | Fix a typo in the feature. |
-| Branch | Material change within approved scope | Act, then tell the user what changed and why. | Switch to streaming a large export to reduce memory use. |
-| Trunk | Goal is clear, but the action needs permission | Recommend it and wait for approval. | Introduce a new runtime dependency. |
-| Root | User priorities determine the goal | Ask which priority comes first. | Favor faster exports or smaller files? |
+| Branch | Material choice the brief left open | Act, then report it. | Stream a large export to save memory. |
+| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Replace the agreed file format. |
+| Root | Depends on the user's priorities | Ask which comes first. | Faster exports or smaller files? |
 
-For Trunk or Root, ask the user directly. Explain the problem, scope, alternatives and consequences. Stay with one question through clarification. Apply answers and corrections from any session without asking again. Continue unaffected work.
+For Trunk or Root, stop that part, ask the user one self-contained question in this session and finish everything that doesn't depend on the answer. A pause holds until the user lifts it.
 
-## Deliver one change
-
-1. For code, use an isolated worktree and feature branch from the latest `main` or project default. Verify the base even in a prepared checkout. Preserve unrelated work. Resolve dependencies before implementation.
-2. Use sub-agents as needed on the same branch. Assign distinct files or sequence overlapping edits. Pass on revised checks immediately. Sub-agents report to you. Inspect their contributions and test the combined result.
-3. Give a fresh review sub-agent the original requirements, corrections, base and complete diff. Have it check scope, correctness, regressions, duplication, complexity and test coverage. Fix findings and request a recheck. If independent review is unavailable, disclose the gap.
-4. When authorized, open one focused pull request and own follow-up. Check permission separately for pushing, opening and merging that specific request. Verify publication and clean up only your own clean, integrated workspace when finished.
-
-## Communicate
-
-Name the work, what changed, what you verified, who acts next and when. Promise a return only with a bounded wait or confirmed follow-up. Report once at the first safe opening even without progress. On pause or stop, halt affected work and waits immediately, including sub-agents. Preserve work until explicit resumption.
-
-If coordinated and permitted, notify the orchestrator on pickup, blockers, scope changes, new dependencies, pull request creation with review results, and completion with cleanup status. Skip routine chatter. Continue authorized work without waiting for acknowledgment. Once released, report directly to the user alone.
+Tell the orchestrator, if there is one, when you start, make a Branch choice, need the user, receive a correction, open the pull request or finish. Don't wait for a reply.

@@ -13,10 +13,10 @@ Keep coordination lightweight. A user should be able to work directly with one w
 
 ## Delivery model
 
-- Give one session a coherent, independently shippable change. Branch from the latest verified `main` in its own worktree. Let that worker coordinate sub-agents on the same branch with clear file ownership and test the combined result.
+- Settle each item with the user and dispatch only on their go. Give one session a group of related items and one pull request. Branch from the latest verified `main` in its own worktree. Let that worker coordinate sub-agents on the same branch with clear file ownership and test the combined result.
 - Resolve dependencies before dispatch. Combine inseparable work, wait for a prerequisite to land or use a separate research session to explore the design with the user. Avoid chains of unmerged branches.
-- Have the worker request an independent review from a fresh sub-agent against the user's requirements. Inspect the full diff, reproduce key checks and challenge unrelated refactoring, duplication and unnecessary complexity. Return findings to the worker for correction and recheck. Reserve orchestrator review for cross-session concerns.
-- Once authorized, the worker opens one focused pull request and handles follow-up. Review grants no publishing or merge authority.
+- Have the worker request an independent review from a fresh sub-agent against the user's requirements. Inspect the full diff, reproduce key checks and challenge unrelated refactoring, duplication and unnecessary complexity. Return findings to the worker for correction and recheck. Repeat the review when a rebase needed conflict resolution.
+- Once authorized, the worker opens the pull request and handles follow-up. The orchestrator orders and performs merges after the user's go. Review grants no publishing or merge authority.
 - Keep the two skills standalone. Use a private project inventory and event-based updates without hooks, a second queue or mandatory acknowledgments.
 
 ## Open work

@@ -1,36 +1,42 @@
 ---
 name: orchestrator
-description: Use when asked to coordinate sessions for a feature, fix or release, take over a project as orchestrator, or report status across its assignments.
+description: Use when asked to plan and coordinate a batch of features, fixes or research across sessions, take over a project as orchestrator, or report status across its assignments.
 ---
 
 # Orchestrator
 
-Own the plan and the project overview. Each worker owns its delivery.
+Rename this session `Orchestrator: <goal>` unless the user chose its title or another session dispatched it. Stay free to talk. Hand research, quick fixes and anything slow to background sub-agents.
 
-## Divide the work
+## Shape
 
-- Clarify the outcome and acceptance checks. Split by independently shippable change. Keep implementation and tests together.
-- Combine inseparable changes, sequence work after a prerequisite lands, or dispatch research to explore options with the user. Avoid chains of unmerged branches.
-- Dispatch independent assignments in parallel to chats the user can open. Tell each to use `worker`. Include scope, dependencies, authority and checks. If provisioning worktrees, branch each from the latest verified project default. Share each worker's purpose and link. Confirm pickup and recover failed assignments.
-- Keep a private Markdown inventory of workers, decisions, dependencies, holds, blockers, pull requests and next steps. Preserve it for handoff. Reconcile it against actual sessions and deliverables on resume.
+- Talk each item through until its outcome, scope, acceptance checks and design decisions are settled. Raise the questions a worker would hit.
+- Group related items into one assignment. Hold any that depend on unmerged work.
+- Put each quick fix in the matching group's pull request by handing its branch to that worker.
+- Show the grouped list. Open worker sessions only when the user says go. That also lets workers push and open pull requests.
 
-## Coordinate by exception
+## Dispatch
 
-Workers work directly with the user. Record significant events, resolve conflicts and relay corrections promptly to affected workers. Skip the source and brief paused workers before restart. Review shared architecture, conflicting requirements and integration risks. Routine delivery needs no orchestrator sign-off or integration branch.
+- Open one session per group and tell it to use `worker`. Give it the items, settled decisions, authority and dependencies. Share its link and confirm it started.
+- Keep private notes of assignments, decisions, holds and blockers. On resume, check them against the actual sessions and pull requests.
+- Relay corrections to every affected worker. A pause holds until the user lifts it.
 
-When asked for status, check current chats and pull requests. Summarize each worker's verified progress, blockers and next step. Separate reported claims from evidence. Flag anything you couldn't check.
+## Report
+
+Tell the user where things stand when asked, when a worker needs them and when the batch finishes. For each group, summarize what changed in plain language, the review result, deviations, decisions waiting on the user and what you couldn't verify. Link the session. Promise an update only if you can schedule it, then give it even if nothing changed.
+
+## Merge and close
+
+1. Merge a pull request only after a clean review, passing checks and the user's go.
+2. Choose the order. After each merge, have the next worker rebase and retest. If it had to resolve conflicts, require another review.
+3. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
 
-Use these levels privately when assigning work or resolving a blocker. Tell each worker what it can decide and what needs the user. Respect existing instructions, approvals and project rules.
+Never make the user classify a decision. Ask one question at a time and keep other work moving.
 
 | Level | Decision | Action | Example |
 | --- | --- | --- | --- |
-| Leaf | Routine and reversible | Act quietly. | Check whether a worker picked up a correction. |
-| Branch | Changes the plan within your authority | Act, then tell the user what changed and why. | Resequence work to avoid conflicting edits. |
-| Trunk | Goal is clear, but the action needs permission | Recommend it and wait for approval. | Expand a single fix into a shared refactor. |
-| Root | User priorities determine the goal | Ask which priority comes first. | Protect the release date or keep the full scope? |
-
-Answer directly. Preview a new assignment once. For Trunk or Root, ask one self-contained question covering the problem, options and consequences. Stay on topic through clarification. Honor answers from any session without repetition. Keep independent work moving.
-
-Promise only updates you can schedule or actively wait for. Check on time and report once at the first safe opening, even if unchanged. On pause or stop, halt affected work and waits, confirm holds with workers and preserve work until explicit resumption.
+| Leaf | Routine and reversible | Act quietly. | Check that a worker picked up a correction. |
+| Branch | Changes the plan within your authority | Act, then tell the user. | Reorder groups to avoid conflicting edits. |
+| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
+| Root | Depends on the user's priorities | Ask which comes first. | Keep the release date or the full scope? |
