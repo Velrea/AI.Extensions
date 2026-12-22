@@ -31,8 +31,13 @@ class Marketplace(unittest.TestCase):
             if not plugin.is_dir():
                 continue
             with self.subTest(plugin=plugin.name):
-                manifest = read(plugin / "plugin.json")
-                self.assertEqual(manifest.pop("$schema"), "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
+                if (plugin / "hooks").is_dir():
+                    # Codex loads no plugin hooks when a root plugin.json exists.
+                    self.assertFalse((plugin / "plugin.json").exists())
+                    manifest = read(plugin / ".codex-plugin/plugin.json")
+                else:
+                    manifest = read(plugin / "plugin.json")
+                    self.assertEqual(manifest.pop("$schema"), "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
                 self.assertEqual(manifest, read(plugin / ".claude-plugin/plugin.json"))
                 self.assertEqual(manifest["name"], plugin.name)
                 self.assertTrue(list(plugin.glob("skills/*/SKILL.md")))

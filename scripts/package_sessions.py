@@ -10,8 +10,8 @@ SCHEMA = "https://agent-plugins.org/schemas/1.1.0/"
 
 
 def package(output):
-    manifest = json.loads((SOURCE / "plugin.json").read_text(encoding="utf-8"))
-    manifest["$schema"] = SCHEMA + "plugin.schema.json"
+    manifest = json.loads((SOURCE / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    manifest = {"$schema": SCHEMA + "plugin.schema.json", **manifest}
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as archive:
         archive.write(SOURCE.parents[1] / "LICENSE.md", "LICENSE.md")
         archive.writestr("plugin.json", json.dumps(manifest, indent=2))

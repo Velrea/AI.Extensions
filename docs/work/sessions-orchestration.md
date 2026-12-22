@@ -17,7 +17,7 @@ Keep coordination lightweight. A user should be able to work directly with one w
 - Resolve dependencies before dispatch. Combine inseparable work, wait for a prerequisite to land or use a separate research session to explore the design with the user. Avoid chains of unmerged branches.
 - Have the worker request an independent review from a fresh sub-agent against the user's requirements. Inspect the full diff, reproduce key checks and challenge unrelated refactoring, duplication and unnecessary complexity. Return findings to the worker for correction and recheck. Repeat the review when a rebase needed conflict resolution.
 - Once authorized, the worker opens the pull request and handles follow-up. The orchestrator orders and performs merges after the user's go. Review grants no publishing or merge authority.
-- Keep the two skills standalone. Use a private project inventory and event-based updates without hooks, a second queue or mandatory acknowledgments.
+- Keep the two skills standalone. Use a private project inventory, one [queue](../sessions.md#queue-and-hooks) of what waits for the user and hooks that only save worker messages. Add no database, timers or mandatory acknowledgments.
 
 ## Open work
 

@@ -14,12 +14,12 @@ SKILLS = {"skills/orchestrator/SKILL.md", "skills/worker/SKILL.md"}
 
 
 class Packaging(unittest.TestCase):
-    def test_native_packages_contain_only_manifests_readme_and_skills(self):
+    def test_native_packages_contain_only_manifests_readme_skills_and_hooks(self):
         files = {p.relative_to(PLUGIN).as_posix() for p in PLUGIN.rglob("*") if p.is_file()}
-        self.assertEqual(files, SKILLS | {"plugin.json", ".claude-plugin/plugin.json", "README.md"})
-        manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
+        self.assertEqual(files, SKILLS | {".codex-plugin/plugin.json", ".claude-plugin/plugin.json", "README.md",
+                                         "hooks/hooks.json", "scripts/queue_hook.py"})
+        manifest = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
         claude = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest.pop("$schema"), "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
         self.assertEqual(manifest, claude)
         self.assertEqual(manifest["name"], "sessions")
         self.assertNotIn("hooks", manifest)
@@ -34,7 +34,7 @@ class Packaging(unittest.TestCase):
                 self.assertCountEqual(package.namelist(), SKILLS | {"plugin.json", "LICENSE.md"})
                 for skill in SKILLS:
                     self.assertEqual(package.read(skill), (PLUGIN / skill).read_bytes())
-                manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
+                manifest = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
                 manifest["$schema"] = "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json"
                 self.assertEqual(json.loads(package.read("plugin.json")), manifest)
 
