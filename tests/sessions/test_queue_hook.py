@@ -131,6 +131,8 @@ class QueueHook(unittest.TestCase):
     def test_an_existing_ignore_file_is_left_alone(self):
         self.orchestrate()
         ignore = self.folder.parent / ".gitignore"
+        self.prompt(sent("zero"))
+        self.assertEqual(ignore.read_text(encoding="utf-8"), "*\n")
         ignore.write_text("# mine\n*\n", encoding="utf-8")
         self.prompt(sent("one"))
         self.assertEqual(ignore.read_text(encoding="utf-8"), "# mine\n*\n")
@@ -152,14 +154,14 @@ class QueueHook(unittest.TestCase):
                 self.old("empty"), self.folder]
         half = self.old("half", "queue.md", "inbox.jsonl")
         os.utime(half / "inbox.jsonl")
-        nested = self.old("nested", "queue.md")
-        (nested / "inbox.jsonl").mkdir()
-        os.utime(nested / "inbox.jsonl", (0, 0))
+        nested = self.old("nested", "inbox.jsonl")
+        (nested / "queue.md").mkdir()
+        os.utime(nested / "queue.md", (0, 0))
         outside = self.old("outside", "queue.md", root=self.home)
         self.link(self.folder.parent / "link", outside)
         self.hook("Stop", stop_hook_active=False)
         self.assertEqual([folder.exists() for folder in gone], [False, False])
-        self.assertTrue(all(folder.exists() for folder in kept + [half, nested]))
+        self.assertTrue(all(folder.exists() for folder in kept + [half, nested / "inbox.jsonl"]))
         self.assertTrue((outside / "queue.md").exists())
         later = self.old("later", "queue.md")
         self.hook("Stop", stop_hook_active=False)
