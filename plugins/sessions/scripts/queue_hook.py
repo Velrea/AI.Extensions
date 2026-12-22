@@ -14,26 +14,62 @@ from pathlib import Path
 import re
 import sys
 
-# A message another session sent, in Claude Code and in Codex, then the desktop app's
-# note that a session this one started has finished a turn.
-SENT = re.compile(r'<cross-session-message\b[^>]*?\bfrom="([^"]+)"[^>]*>(.*?)(?:</cross-session-message>|\Z)', re.S)
-CODEX = re.compile(r"<codex_delegation>\s*<source_thread_id>([^<]+)</source_thread_id>.*?<input>(.*?)</input>\s*</codex_delegation>", re.S)
-NOTE = re.compile(r'<system-reminder[^>]*>\s*(The session "[^\n]*? you started \(([^)\s]+)\).*?)(?:</system-reminder>|\Z)', re.S)
+# A message another session sent, in Claude Code and in Codex, and the wrapper around the
+# desktop app's note that a session this one started has finished a turn.
+TAG = re.compile(r"<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
+NOTE = re.compile(r'The session "[^\n]*? you started \(([^)\s]+)\)')
 LIMIT = 6000
+
+
+def blocks(text):
+    """Yield (tag, attributes, body) for each outermost block. A block can quote others."""
+    tags = list(TAG.finditer(text))
+    last = {tag[2]: at for at, tag in enumerate(tags) if tag[1]}
+    at = 0
+    while at < len(tags):
+        start, end, depth = tags[at], last.get(tags[at][2], -1), 1
+        at += 1
+        if start[1]:
+            continue
+        if end < at:
+            # Never closed. The user's own words can follow a note, which is one line.
+            rest = text[start.end():].strip()
+            note = start[2] == "system-reminder"
+            yield start[2], start[3], rest.split("\n", 1)[0] if note else rest
+            if note:
+                continue
+            return
+        # When the tags don't balance, run to the last closing one rather than cut short.
+        for next_at in range(at, end):
+            if tags[next_at][2] == start[2]:
+                depth += -1 if tags[next_at][1] else 1
+                if not depth:
+                    end = next_at
+                    break
+        yield start[2], start[3], text[start.end():tags[end].start()].strip()
+        at = end + 1
 
 
 def arrivals(text, workers):
     """Yield (sender, text) for each worker message, never the user's own words.
 
     Anyone can send a message, so the queue's Workers line decides whose count. With no
-    line, all do. A note is only ever about a session this one started.
+    one listed, all do. A note is only ever about a session this one started.
     """
-    sent = SENT.findall(text) + [(sender, html.unescape(body)) for sender, body in CODEX.findall(text)]
-    for sender, body in sent:
-        if not workers or sender in workers:
-            yield sender, body.strip()
-    for body, sender in NOTE.findall(text):
-        yield sender, body.strip()
+    for tag, attributes, body in blocks(text):
+        if tag == "system-reminder":
+            note = NOTE.match(body)
+            if note:
+                yield note[1], body
+            continue
+        if tag == "codex_delegation":
+            names = re.findall(r"<source_thread_id>([^<]+)</source_thread_id>", body)[:1]
+            body = html.unescape(body.partition("<input>")[2].rpartition("</input>")[0]).strip()
+        else:
+            # Command-line sessions put their id in from-session and an address in from.
+            names = re.findall(r'\bfrom(?:-session)?="([^"]+)"', attributes)
+        if names and (not workers or workers.intersection(names)):
+            yield names[0], body
 
 
 def polled(response):
@@ -44,10 +80,13 @@ def polled(response):
         except (ValueError, KeyError, TypeError):
             continue
         for poll in polls:
-            turn = poll.get("latestTurn") or {}
-            if turn.get("status") not in (None, "inProgress"):
-                said = (poll.get("latestAssistantMessage") or {}).get("text") or ""
-                yield poll["thread"]["id"], said.strip() or f"Turn {turn['status']} without a message.", turn["id"]
+            try:
+                turn, sender = poll["latestTurn"], poll["thread"]["id"]
+                if turn["status"] != "inProgress":
+                    said = (poll.get("latestAssistantMessage") or {}).get("text") or ""
+                    yield sender, said.strip() or f"Turn {turn['status']} without a message.", turn["id"]
+            except (KeyError, TypeError, AttributeError):
+                continue
 
 
 def recorded(transcript, since):
@@ -59,7 +98,7 @@ def recorded(transcript, since):
             try:
                 record = json.loads(line)
                 stamp = datetime.datetime.fromisoformat(record["timestamp"].replace("Z", "+00:00"))
-                if stamp.timestamp() < since or record.get("isSidechain"):
+                if stamp.timestamp() < since or record.get("isSidechain") or record.get("isCompactSummary"):
                     continue
                 attached = record.get("attachment") or {}
                 if record["type"] == "user":
@@ -77,18 +116,26 @@ def recorded(transcript, since):
                 continue
 
 
+def read(path):
+    """Decode what an editor or Windows PowerShell may have written."""
+    data = path.read_bytes()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")
+
+
 class Queue:
     def __init__(self, session):
         folder = Path.home() / ".sessions" / session
         self.path, self.inbox = folder / "queue.md", folder / "inbox.jsonl"
-        self.text = self.path.read_text(encoding="utf-8-sig")
-        self.workers = set(re.findall(r"[\w-]{8,}", " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text))))
+        self.text = read(self.path)
+        self.workers = set(re.split(r"[\s,]+", " ".join(re.findall(r"(?mi)^workers:(.*)$", self.text)))) - {""}
         made = self.path.stat()
         self.since = getattr(made, "st_birthtime", made.st_ctime if os.name == "nt" else made.st_mtime)
         if not self.inbox.exists():
             self.append({"since": self.since})
         self.entries = []
-        for row in self.inbox.read_text(encoding="utf-8", errors="replace").splitlines():
+        for row in read(self.inbox).split("\n"):
             try:
                 row = json.loads(row)
                 if "since" in row:
@@ -99,8 +146,11 @@ class Queue:
                 continue  # One damaged line must not hide the rest.
 
     def append(self, row):
-        with open(self.inbox, "a", encoding="utf-8", newline="\n") as inbox:
-            inbox.write(json.dumps(row, ensure_ascii=False) + "\n")
+        # Plain ASCII, so no character in a message can split or break a line. The leading
+        # line break keeps this row apart from one that was cut off.
+        torn = self.inbox.exists() and not self.inbox.read_bytes().endswith(b"\n")
+        with open(self.inbox, "a", encoding="ascii", newline="\n") as inbox:
+            inbox.write("\n" * torn + json.dumps(row) + "\n")
 
     def save(self, sender, text, turn=None):
         entry = {"n": max((e["n"] for e in self.entries), default=0) + 1, "from": sender, "text": text, "turn": turn}
@@ -122,7 +172,7 @@ class Queue:
 
     def missing(self):
         # A bare number such as #12 could be a pull request, so items are in-12.
-        listed = {int(n) for n in re.findall(r"\bin-(\d+)\b", self.text)}
+        listed = {int(n) for n in re.findall(r"(?<![\w-])in-(\d+)\b", self.text)}
         return [e for e in self.entries if e["n"] not in listed]
 
 

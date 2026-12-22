@@ -2,7 +2,7 @@
 
 Talk a batch of work through, say go, and come back to a plain-language report of what got done and what needs you.
 
-- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve. News that arrives while you're on a question waits its turn, and nothing is lost.
+- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve. News that arrives while you're on a question waits its turn.
 - **Worker** takes one assignment through implementation, independent review and a single pull request. You can use it on its own.
 
 ## Install
@@ -34,7 +34,7 @@ For one change, try “Own the CSV export feature, including tests and an indepe
 
 ## Turn on the hooks
 
-Small [hooks](../../docs/sessions.md#queue-and-hooks) save every message from your workers, so nothing depends on the orchestrator remembering it. They need Python 3.9 or newer.
+Small [hooks](../../docs/sessions.md#queue-and-hooks) save messages from your workers to a file, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer.
 
 - **Codex and the ChatGPT desktop app** skip the hooks until you approve each one under **Settings > Hooks**, or with `/hooks` in the CLI. Expect to approve them again after an update.
 - **Claude Code** runs them once the plugin is installed.

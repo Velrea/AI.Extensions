@@ -21,14 +21,14 @@ The queue is a text file the orchestrator writes, `~/.sessions/<session id>/queu
 | --- | --- |
 | `UserPromptSubmit` | Saves each worker message in the prompt to `inbox.jsonl`, word for word and numbered. If a note is attached to the user's own words, only the note is saved. |
 | `PostToolUse` on `wait_threads`, Codex only | Saves the last message of each worker turn that has finished. |
-| `Stop` | In Claude Code, first saves any worker message in the transcript that isn't in the inbox, such as one that arrived mid-turn. Then, if a number is missing from the queue, asks once for it to be listed. |
+| `Stop` | In Claude Code, first saves any worker message in the transcript that isn't in the inbox, such as one that arrived mid-turn. Then, if a number is missing from the queue, asks once per turn for it to be listed. |
 | `SessionStart` on compact and resume | Returns the waiting items and any missing numbers. |
 
-A sent message counts when its sender is on the queue's `Workers:` line, or always when none is listed. In Claude Code, adding a worker late still recovers its earlier messages at the next `Stop`. The app's notes about sessions this one started always count.
+A sent message counts when its sender is on the queue's `Workers:` line, or always when none is listed. Workers stay listed after their sessions are archived, so a last message isn't lost. In Claude Code, adding a worker late still recovers its earlier messages at the next `Stop`. The app's notes about sessions this one started always count.
 
 The hooks leave out sub-agent results and background task notices, because those don't come from a session. The orchestrator reads and queues them itself.
 
-A hook that fails reports the error and lets the session continue. These gaps remain:
+A hook that fails lets the session continue. These gaps remain:
 
 - A message that arrives in a turn the user interrupts is saved at the next `Stop`, compact or resume.
 - The Claude desktop app can shorten its note that a session finished. The inbox holds what the note said, and the orchestrator opens the session for the rest.

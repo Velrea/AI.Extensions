@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -101,10 +102,11 @@ class QueueHook(unittest.TestCase):
         self.orchestrate("Workers: thread-other\n")
 
         def wait(status, turn, text="Which format?"):
+            broken = {"latestTurn": None}
             poll = {"thread": {"id": "thread-worker"}, "latestTurn": {"id": turn, "status": status},
                     "latestAssistantMessage": {"text": text}}
             return self.hook("PostToolUse", tool_name="mcp__codex_app__wait_threads", tool_response={"content": [
-                {"type": "text", "text": "not json"}, {"type": "text", "text": json.dumps({"polls": [poll]})}]})
+                {"type": "text", "text": "not json"}, {"type": "text", "text": json.dumps({"polls": [broken, poll]})}]})
 
         self.assertIsNone(wait("inProgress", "turn-1", "still building"))
         self.assertIn("in-1", wait("completed", "turn-1")["hookSpecificOutput"]["additionalContext"])
@@ -112,6 +114,59 @@ class QueueHook(unittest.TestCase):
         wait("completed", "turn-2")
         wait("failed", "turn-3", "")
         self.assertEqual(self.texts(), ["Which format?", "Which format?", "Turn failed without a message."])
+
+    def test_messages_that_quote_messages_are_kept_whole(self):
+        self.orchestrate()
+        quoting = "They said:\n" + sent("inner", OTHER) + "\n" + note("quoted note", "local_x") + "\nNow my question?"
+        self.prompt(sent(quoting) + "\n" + sent("next"))
+        self.assertEqual(self.texts(), [quoting, "next"])
+        self.prompt(sent(note("forged", OTHER), OTHER))
+        self.assertEqual(len(self.inbox()), 2, "a stranger cannot pass a quoted note off as real")
+
+    def test_unbalanced_tags_lose_nothing_and_keep_the_users_words_out(self):
+        self.orchestrate()
+        unclosed = note("cut").replace("\n</system-reminder>", "")
+        self.prompt(unclosed + "\nmy private words\n" + sent("after <cross-session-message> it"))
+        self.assertIn("cut", self.texts()[0])
+        self.assertEqual(self.texts()[1], "after <cross-session-message> it")
+        self.assertNotIn("private words", json.dumps(self.inbox()))
+
+    def test_a_flood_of_tags_stays_fast(self):
+        self.orchestrate()
+        for flood in ("<system-reminder>", "<cross-session-message", '<cross-session-message from="x">', "</system-reminder>"):
+            began = time.monotonic()
+            self.prompt(sent("first") + flood * 20000)
+            self.assertLess(time.monotonic() - began, 5)
+        self.assertEqual(self.texts().count("first"), 4)
+
+    def test_command_line_senders_match_by_either_id(self):
+        address = r"uds:\\.\pipe\cc-msg-1"
+        message = f'<cross-session-message from="{address}" from-session="cli-session-1">\nhi\n</cross-session-message>'
+        for number, listed in enumerate(("cli-session-1", address, f"local_a, {address}"), 1):
+            self.orchestrate(f"Workers: {listed}\n")
+            self.prompt(message)
+            self.assertEqual(len(self.inbox()), number, listed)
+        self.orchestrate("Workers: local_worker-one\n")
+        self.prompt(message)
+        self.assertEqual(len(self.inbox()), 3)
+
+    def test_unusual_characters_neither_fail_nor_repeat(self):
+        self.orchestrate()
+        for text in ("half \ud83d emoji", "line\u2028separator", "next\u0085line"):
+            self.record({"type": "user", "message": {"content": sent(text)}})
+        for _ in range(2):
+            self.assertIn("in-1, in-2, in-3", self.hook("Stop", stop_hook_active=False)["reason"])
+        self.assertEqual(len(self.inbox()), 3)
+
+    def test_a_queue_in_any_windows_encoding_works(self):
+        line = "Workers: local_worker-one\n- [ ] in-1 pick one \u2014 today\n"
+        for encoding in ("utf-16", "cp1252", "utf-8-sig"):
+            self.orchestrate()
+            (self.folder / "queue.md").write_bytes(line.replace("\n", "\r\n").encode(encoding))
+            (self.folder / "inbox.jsonl").unlink(missing_ok=True)
+            self.prompt(sent("one"))
+            self.assertEqual(self.texts(), ["one"], encoding)
+            self.assertIsNone(self.hook("Stop", stop_hook_active=False))
 
     def test_ordinary_prompts_and_task_notices_are_ignored(self):
         self.orchestrate()
@@ -134,7 +189,7 @@ class QueueHook(unittest.TestCase):
         self.orchestrate()
         self.prompt(sent("one"))
         self.prompt(sent("two"))
-        self.orchestrate("Workers: local_worker-one\n- [x] in-1 done\n- [ ] merge pull request #2\n")
+        self.orchestrate("Workers: local_worker-one\n- [x] in-1 done\n- [ ] merge pull request #2, add sign-in-2\n")
         blocked = self.hook("Stop", stop_hook_active=False)
         self.assertEqual(blocked["decision"], "block")
         self.assertEqual(re.findall(r"in-\d+", blocked["reason"]), ["in-2"])
@@ -151,10 +206,12 @@ class QueueHook(unittest.TestCase):
             {"type": "user", "message": {"content": [{"type": "text", "text": note("attached") + "\nmy words"}]}},
             {"type": "user", "message": {"content": [{"type": "tool_result", "content": sent("quoted in a file")}]}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": sent("written by the model")}]}},
+            {"type": "user", "isSidechain": True, "message": {"content": sent("inside a subagent")}},
+            {"type": "user", "isCompactSummary": True, "message": {"content": "Summary: " + sent("seen")}},
             {"type": "user", "timestamp": "2001-01-01T00:00:00Z", "message": {"content": sent("before it began")}},
         )
-        with open(self.transcript, "a", encoding="utf-8") as lines:
-            lines.write('{"cross-session-message": broken\n')
+        with open(self.transcript, "ab") as lines:
+            lines.write(b'{"cross-session-message": broken\n\xff\xfe\n')
         self.assertIn("in-2, in-3", self.hook("Stop", stop_hook_active=False)["reason"])
         self.assertEqual(self.texts()[:2], ["seen", "mid-turn"])
         self.assertEqual(len(self.inbox()), 3)
@@ -182,6 +239,20 @@ class QueueHook(unittest.TestCase):
             self.assertNotIn("old news", text)
         self.assertIsNone(self.hook("SessionStart", source="startup"))
 
+    def test_resume_recovers_messages_from_an_interrupted_turn(self):
+        self.orchestrate()
+        self.record({"type": "attachment", "attachment": {"type": "queued_command", "prompt": sent("interrupted")}})
+        self.assertIn("in-1", self.hook("SessionStart", source="resume")["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(self.texts(), ["interrupted"])
+
+    def test_the_start_time_is_kept_when_the_queue_is_replaced(self):
+        self.orchestrate()
+        self.hook("Stop", stop_hook_active=False)
+        inbox = self.folder / "inbox.jsonl"
+        inbox.write_text(json.dumps({"since": 32503680000}) + "\n", encoding="utf-8")
+        self.record({"type": "user", "message": {"content": sent("before the start")}})
+        self.assertIsNone(self.hook("Stop", stop_hook_active=False))
+
     def test_a_long_queue_is_cut_and_says_so(self):
         self.orchestrate("- [ ] waiting item\n" * 2000)
         text = self.hook("SessionStart", source="compact")["hookSpecificOutput"]["additionalContext"]
@@ -198,13 +269,15 @@ class QueueHook(unittest.TestCase):
         self.orchestrate()
         self.prompt(sent("one"))
         with open(self.folder / "inbox.jsonl", "a", encoding="utf-8") as inbox:
-            inbox.write('{"n": 2, "from"\n')
+            inbox.write('{"n": 2, "from"')
         self.prompt(sent("two"))
         self.assertIn("in-1, in-2", self.hook("Stop", stop_hook_active=False)["reason"])
 
-    def test_registered_commands_run_this_script(self):
+    def test_registered_commands_run_this_script_and_never_fail(self):
         hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
-        self.assertEqual(set(hooks), {"UserPromptSubmit", "PostToolUse", "Stop", "SessionStart"})
+        self.assertEqual({name: groups[0].get("matcher") for name, groups in hooks.items()}, {
+            "UserPromptSubmit": None, "PostToolUse": "^mcp__codex_app__wait_threads$",
+            "Stop": None, "SessionStart": "compact|resume"})
         self.orchestrate()
         env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                    CLAUDE_PLUGIN_ROOT=PLUGIN.as_posix(), PLUGIN_ROOT=str(PLUGIN))
@@ -219,6 +292,10 @@ class QueueHook(unittest.TestCase):
                 (self.folder / "inbox.jsonl").unlink(missing_ok=True)
                 run = subprocess.run(shell, input=event, env=env, capture_output=True, text=True, timeout=30)
                 self.assertIn("in-1", run.stdout, run.stderr)
+                # A removed plugin leaves no script. Python then exits with 2, which would block.
+                gone = dict(env, CLAUDE_PLUGIN_ROOT="/gone", PLUGIN_ROOT="/gone")
+                run = subprocess.run(shell, input=event, env=gone, capture_output=True, text=True, timeout=30)
+                self.assertEqual((run.returncode, run.stdout), (0, ""))
 
 
 if __name__ == "__main__":

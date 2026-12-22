@@ -30,7 +30,7 @@ Workers: <session id> <session id>
 - [x] in-1 in-2
 ```
 
-- List each worker's session id when you dispatch it and remove it when you archive the session.
+- List each worker's session id when you dispatch it or take it over, and keep it listed. Until one is listed, messages from any session are saved.
 - Give each question and problem its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
 - Check a line off once the user has settled it or it needs nothing from them.
 - Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
@@ -46,7 +46,7 @@ When a worker reports, read all of it. A note that a session finished can be cut
 - Record each problem outside the assignment wherever the project tracks them.
 - Never drop an item, settle for the worst one or only point to a file.
 
-Tell the user where things stand when asked, when a worker needs them and when the batch finishes. For each group, summarize what changed in plain language, the review result, deviations, decisions waiting on the user and what you couldn't verify. Link the session. Promise an update only if you can schedule it, then give it even if nothing changed.
+Tell the user where things stand when asked and, once no question is open, when the batch finishes. For each group, summarize what changed in plain language, the review result, deviations, decisions waiting on the user and what you couldn't verify. Link the session. Promise an update only if you can schedule it, then give it even if nothing changed.
 
 ## Merge and close
 
