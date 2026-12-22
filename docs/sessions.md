@@ -17,7 +17,7 @@ Several workers can report while the user is considering one question. Raising e
 
 The queue is a text file the orchestrator writes, `queue.md`. Creating it is what makes a session an orchestrator to the hooks. In any other session they exit at once and write nothing. An item is either waiting or handled. The skill decides what matters most and when to speak. The hooks only make sure nothing is missing.
 
-It sits in the app's own folder, where the app lets a session write without asking:
+It sits in the app's own folder:
 
 - **Claude Code:** `orchestrator-queues/<session id>/` in `CLAUDE_CONFIG_DIR`, by default `~/.claude`. Auto mode doesn't ask. Default and accept-edits mode ask before any write there.
 - **Codex:** `visualizations/<date>/<session id>/orchestrator-queue/` in `CODEX_HOME`, by default `~/.codex`. The desktop app makes that session folder and lets the session write to it. The sandbox refuses the rest of `CODEX_HOME`, and the CLI has no such folder, so there the orchestrator keeps the list in its notes.

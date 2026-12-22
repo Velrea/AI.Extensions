@@ -25,7 +25,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 Keep everything waiting for the user in `queue.md`, in this folder:
 
 - **Claude Code:** `orchestrator-queues/$CLAUDE_CODE_SESSION_ID/` in `$CLAUDE_CONFIG_DIR`, or in `~/.claude` if that isn't set.
-- **Codex:** `visualizations/*/*/*/$CODEX_THREAD_ID/orchestrator-queue/` in `$CODEX_HOME`, or in `~/.codex` if that isn't set. The app has already made the folder named for the session.
+- **Codex:** `visualizations/*/*/*/$CODEX_THREAD_ID/orchestrator-queue/` in `$CODEX_HOME`, or in `~/.codex` if that isn't set. Find the folder the app already made for the session, then create `orchestrator-queue` in it.
 
 Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
 

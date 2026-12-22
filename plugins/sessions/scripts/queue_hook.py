@@ -157,7 +157,7 @@ def clean(current):
                 for file in files:
                     file.unlink()
                 folder.rmdir()
-        except OSError:
+        except (OSError, RuntimeError):  # Older Python raises the second for a link that loops.
             continue
 
 
