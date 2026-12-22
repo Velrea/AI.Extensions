@@ -1,9 +1,9 @@
 # Sessions
 
-Talk directly to the chat doing the work. When several assignments are underway, ask the orchestrator for a current overview of progress, blockers and next steps.
+Talk a batch of work through, say go, and come back to a plain-language report of what got done and what needs you.
 
-- **Orchestrator** divides a project into independent assignments and coordinates the workers.
-- **Worker** takes one assignment through implementation, independent review and delivery. You can use it on its own.
+- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve.
+- **Worker** takes one assignment through implementation, independent review and a single pull request. You can use it on its own.
 
 ## Install
 
@@ -28,7 +28,7 @@ claude plugin install sessions@ai-extensions
 | Orchestrator | `$sessions:orchestrator` | `/sessions:orchestrator` |
 | Worker | `$sessions:worker` | `/sessions:worker` |
 
-For a project, try “Coordinate separate sessions for CSV export and saved searches. Give me a link to each worker.”
+For a project, try “Let's plan the next batch: CSV export, saved searches and three search bugs.”
 
 For one change, try “Own the CSV export feature, including tests and an independent review.”
 

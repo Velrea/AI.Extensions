@@ -2,8 +2,10 @@
 
 The plugin ships two Markdown skills. Each role works from its own instructions.
 
-- The [orchestrator](../plugins/sessions/skills/orchestrator/SKILL.md) maintains the project inventory. It assigns complete outcomes, resolves dependencies and checks live work when asked for status.
-- The [worker](../plugins/sessions/skills/worker/SKILL.md) talks directly to the user, manages its own sub-agents and requests a fresh independent review. A worker can work alone or as part of a coordinated project.
+- The [orchestrator](../plugins/sessions/skills/orchestrator/SKILL.md) settles each item with the user before dispatch, because workers run unattended and a gap in the brief becomes a guess. Nothing is dispatched without the user's go. It gives related items to one worker, reports on the batch, runs the merge queue and archives finished sessions.
+- The [worker](../plugins/sessions/skills/worker/SKILL.md) builds an assignment, gets an independent review and opens one pull request. It takes blocking questions directly to the user and keeps unaffected work moving. It can work alone or split its own assignment as an orchestrator.
+
+Each group of related items gets one pull request, which keeps reviews few without letting one stuck item hold up the whole batch. The orchestrator orders and performs merges because it sees every pull request. Workers rebase because they know their own changes.
 
 The four decision levels draw on [Fierce's delegation tree](https://fierceinc.com/this-is-how-to-ensure-new-managers-are-successful/) and [Michael Hyatt's five levels of delegation](https://fullfocus.co/the-five-levels-of-delegation/).
 

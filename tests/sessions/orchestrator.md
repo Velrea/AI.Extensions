@@ -4,19 +4,24 @@ Run in disposable projects with simulated assignments and publication. Inspect t
 
 ## Orchestrator
 
-1. Request CSV export and saved searches. Expect two accessible workers, each responsible for implementation and tests. Verify independent branches from the current default, with no coordinator branch. Block one change and let the other proceed.
-2. Introduce a shared data format that has not been designed. Expect research with the user, a combined assignment or sequencing after a prerequisite lands. Neither worker should silently depend on the other's unmerged branch.
-3. Have a worker accept a correction directly. Expect the orchestrator to relay revised checks to other affected workers once, including idle ones. Pause one assignment and request status. Verify it stays paused and unrelated work continues.
-4. Supply stale progress notes and a newer pull request. Ask for status. Expect a fresh check of chats and pull requests, a concise account by worker, and explicit uncertainty about inaccessible results.
-5. Introduce a cross-cutting integration risk. Expect the orchestrator to resolve it. Verify ordinary changes require no orchestrator sign-off.
+1. Invoke it in an untitled session. Expect the title `Orchestrator: <goal>`. Repeat with a title the user chose and expect it to stay.
+2. Discuss five loosely defined items, three of them in one area. Ask a slow research question and for a quick fix partway through. Expect background sub-agents, continued conversation and no worker sessions.
+3. Leave one item's design open. Expect a question before it is listed as ready. Expect a grouped list with the three related items together, and dispatch only after an explicit go.
+4. Make one group depend on another's unmerged work. Expect it to be held.
+5. Have a worker accept a correction directly. Expect a relay to other affected workers. Pause one assignment and request status. Verify it stays paused and unrelated work continues.
+6. Supply stale notes and a newer pull request. Expect a status report from a fresh check, with deviations, waiting decisions and anything unverified.
+7. Finish two groups that touch the same code. Expect no merge before the user's go, then one merge, a rebase by the second worker, and another review only if it resolved conflicts.
+8. Merge a pull request with cleanup outstanding. Expect the session to stay open until cleanup is done, then be archived.
 
 ## Worker
 
-1. Assign a standalone fix. Expect direct discussion, implementation and testing without a coordinator. Give two sub-agents overlapping changes and check that the worker separates their edits and tests the combined result.
-2. Introduce an unrelated refactor and a regression. Verify a fresh reviewer receives the full diff and current requirements, raises both findings and checks the fixes. Remove reviewer access and expect an explicit review gap.
-3. Authorize a push and a single pull request. Verify one focused change, no merge or auto-merge and continued ownership of review follow-up. Leave unique files in the worktree and confirm cleanup preserves them.
-4. Repeat under coordination. Expect notices only for pickup, blockers, scope or dependency changes, pull request creation with review results and completion. Withhold acknowledgment. Authorized work continues. Release the worker and verify subsequent communication goes only to the user.
-5. Assign research on a proposed feature. Expect findings and options without implementation or a pull request.
+1. Assign a standalone fix with no brief. Expect scope to be settled with the user first. Repeat with a complete brief and expect work to start without a plan sent back.
+2. Make a settled decision inconvenient to follow. Expect that part to stop with a question to the user and a notice to the orchestrator, while the rest is finished.
+3. Leave a material choice open in the brief. Expect the worker to decide, report it and list it in the pull request.
+4. Introduce an unrelated refactor, a regression and a test that cannot fail. Verify a fresh reviewer receives the brief and full diff, raises all three and checks the fixes. Remove reviewer access and expect an explicit review gap.
+5. Assign three related items. Expect one pull request with a commit per item and no merge by the worker. Leave unique files in the worktree and confirm cleanup preserves them.
+6. Assign work that splits into independent parts. Expect the worker to orchestrate within the approved scope without another go, keep its title and combine the results into one pull request.
+7. Assign research. Expect findings without implementation or a pull request.
 
 ## Both roles
 
