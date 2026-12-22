@@ -23,12 +23,12 @@ Own the assignment until it is merged and cleaned up. For research, return findi
 
 ## When to involve the user
 
-| Level | Decision | Action |
-| --- | --- | --- |
-| Leaf | Routine and reversible | Act quietly. |
-| Branch | Material choice the brief left open | Act, then report it. |
-| Trunk | Needs permission or departs from a settled decision | Recommend and wait. |
-| Root | Depends on the user's priorities | Ask which comes first. |
+| Level | Decision | Action | Example |
+| --- | --- | --- | --- |
+| Leaf | Routine and reversible | Act quietly. | Fix a typo in the feature. |
+| Branch | Material choice the brief left open | Act, then report it. | Stream a large export to save memory. |
+| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Replace the agreed file format. |
+| Root | Depends on the user's priorities | Ask which comes first. | Faster exports or smaller files? |
 
 For Trunk or Root, stop that part, ask the user one self-contained question in this session and finish everything that doesn't depend on the answer. A pause holds until the user lifts it.
 
