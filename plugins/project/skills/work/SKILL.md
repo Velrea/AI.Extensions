@@ -1,7 +1,6 @@
 ---
 name: work
-description: "Creates, lists, and finishes committed work items."
-when_to_use: "Starting on the work an item describes, even when the user only asks to build it, or the user asks to create a work item or promote an idea, or asks what is ready."
+description: "Use to create work items, promote ideas, or list what's ready. Also use when starting or finishing work that matches an item, even if the user doesn't name it."
 ---
 
 A work item is something committed to. Each is one file in `docs/work/`, or the folder `AGENTS.md` records instead, named for the work.

@@ -1,7 +1,6 @@
 ---
 name: converge
-description: "Settles a choice with the user through rounds of options."
-when_to_use: "The user asks for options, variations, or alternatives to choose among, or work reaches a choice between things that can be shown."
+description: "Use when asked for options or when a choice can be shown through concrete examples. Refine the alternatives with the user until they choose."
 argument-hint: "[what to converge on]"
 ---
 
@@ -9,7 +8,7 @@ Help the user choose by showing options, never by asking in the abstract.
 
 ## Options
 
-Offer three unless the user or the calling skill names another count, up to five. Each option is the whole thing at the fidelity the user will judge it at, never a description of it: an image or screenshot for something visual, text in the conversation for prose, a file for a page or a document. Use the question tool only when every option fits in its preview.
+Offer three unless the user or the calling skill names another count, up to five. Each option is the whole thing at the fidelity the user will judge it at, never a description of it: an image or screenshot for something visual, text in the conversation for prose, a file for a page or a document. Use a question tool only if available and every option fits in its preview. Otherwise show the options and ask in chat.
 
 ## Rounds
 
