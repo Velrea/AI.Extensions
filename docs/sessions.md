@@ -47,11 +47,7 @@ The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsew
 
 ### Turn the hooks off
 
-- **One session:** delete its `queue.md`.
-- **Codex:** turn off each Sessions hook in `/hooks`, or under **Settings > Hooks** in the desktop app.
-- **Claude Code:** there is no switch for one plugin's hooks. Disable the plugin, or set `"disableAllHooks": true` in your settings to stop every hook.
-
-The skill still works without them. Delete the queue folders above to remove the saved messages.
+Follow the steps in the [README](../plugins/sessions/README.md#turn-on-the-hooks).
 
 ## Operating limits
 
