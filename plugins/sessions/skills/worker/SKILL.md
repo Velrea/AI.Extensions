@@ -19,10 +19,11 @@ Own the assignment until it is merged and cleaned up. For research, return findi
 1. Give a fresh sub-agent the brief, corrections and full diff. Have it use the relevant skills and check every item against what was asked, plus correctness, design, needless complexity and whether the tests would catch real defects. Fix and recheck until clean. Report if no independent review was possible.
 2. When authorized, open one pull request for the assignment. Summarize what changed in plain language and list every deviation.
 3. See it through feedback and failing checks. Rebase and retest when asked, and repeat the review if you resolved conflicts or pushed anything else since it, except a clean rebase.
-4. Leave merging to the orchestrator unless it clears you to merge. Without one, merge only on the user's go, even if the repository allows autonomous merging. Splitting your own assignment doesn't make you the orchestrator that clears it.
+4. Merge only after a clean review of the full diff, with every check passed and no question for the user open, and only when the orchestrator clears you to. It sets the order, so that two pull requests never merge at once. If the user gives you the go here, pass it on and wait for your turn. Without an orchestrator, merge only on the user's go, even if the repository allows autonomous merging. Splitting your own assignment doesn't make you the orchestrator that clears it.
    - Before asking for clearance, report the commit reviewed, the result, anything pushed since and the state of the checks.
-   - Once cleared, confirm that the root `AGENTS.md` or `CLAUDE.md` on the default branch has this exact line, with nothing contradicting it: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` Merge only the exact commit cleared. If it changed, a check fails or a new question comes up, stop and report.
-   - Merge the way the repository's rules require. Never use an administrator override, approve for someone else, change a rule or turn on auto-merge. If a person has to approve, tell the orchestrator who and wait.
+   - If the clearance rests on autonomous merging and not on the user's go, first confirm that the root `AGENTS.md` or `CLAUDE.md` on the default branch has this exact line, alone or as a list item, with nothing contradicting it: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.`
+   - Merge only the exact commit cleared. If it changed, a check fails or a new question comes up, stop and report.
+   - Merge the way the repository's rules require. Never use an administrator override, approve for someone else, change a rule or turn on auto-merge. If a person has to approve, stop, report who, and wait to be cleared again.
 5. Tell the orchestrator as soon as it is merged, then clean up only your own workspace.
 
 ## Report problems outside the assignment
