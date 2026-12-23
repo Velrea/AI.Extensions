@@ -2,33 +2,14 @@
 
 The plugin ships two Markdown skills and a small hook script. Each role works from its own instructions.
 
-- The [orchestrator](../plugins/sessions/skills/orchestrator/SKILL.md) settles each item with the user before dispatch, because workers run unattended and a gap in the brief becomes a guess. Nothing is dispatched without the user's go. It gives related items to one worker, reports on the batch, decides when each pull request merges and archives finished sessions.
+- The [orchestrator](../plugins/sessions/skills/orchestrator/SKILL.md) settles each item with the user before dispatch, because workers run unattended and a gap in the brief becomes a guess. Nothing is dispatched without the user's go. It gives related items to one worker, reports on the batch, runs the merge queue and archives finished sessions.
 - The [worker](../plugins/sessions/skills/worker/SKILL.md) builds an assignment, gets an independent review and opens one pull request. It takes blocking questions directly to the user and keeps unaffected work moving. It can work alone or split its own assignment as an orchestrator.
 
-Each group of related items gets one pull request, which keeps reviews few without letting one stuck item hold up the whole batch. The orchestrator decides when each one merges because it sees every pull request, and some must land before others. It clears one worker at a time, so two merges never collide. The worker rebases and merges because it knows its own changes. Each merge needs the user's go unless the repository allows [autonomous merging](#autonomous-merging).
+Each group of related items gets one pull request, which keeps reviews few without letting one stuck item hold up the whole batch. The orchestrator orders merges because it sees every pull request. Workers rebase and merge, one at a time, because they know their own changes. A repository can [opt in](../plugins/sessions/README.md#let-routine-work-merge-without-you) to merging without the user's go.
 
-Workers list every problem and open question when their pull request or research is ready, before any merge. The orchestrator judges each by the decision levels: it handles Leaf quietly, handles Branch and mentions it, and queues Trunk and Root for the user. That keeps simple problems from holding up a merge or taking the user's attention. The user rarely reads a worker's session, so the orchestrator still records every problem outside the assignment where the project tracks them, and treats an unclear one as Trunk.
+Workers list every problem and open question when their pull request or research is ready, before any merge, and the orchestrator queues those the decision levels leave to the user. The user rarely reads a worker's session, so anything the orchestrator drops is lost, and a merge approved without it isn't an informed one.
 
 The four decision levels draw on [Fierce's delegation tree](https://fierceinc.com/this-is-how-to-ensure-new-managers-are-successful/) and [Michael Hyatt's five levels of delegation](https://fullfocus.co/the-five-levels-of-delegation/).
-
-## Autonomous merging
-
-By default, nothing merges without the user's go. To let the orchestrator clear routine merges in a repository without it, add this exact line to the `AGENTS.md` or `CLAUDE.md` at its root, on the default branch:
-
-```
-Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.
-```
-
-It can be a list item. The line names who may clear a merge so that an agent without this plugin doesn't read it as permission to merge. If it is missing, reworded or contradicted elsewhere in those files, autonomous merging is off. A line that exists only in a pull request doesn't count, so a pull request can't opt itself in. Remove the line to opt out.
-
-The opt-in removes only the wait for the user's go. The other [conditions](../plugins/sessions/skills/orchestrator/SKILL.md#merge-and-close) are the same either way: a clean independent review of the full diff, passing checks, no open Trunk or Root question and its turn in the order. A pull request that contains a Trunk or Root decision still needs the user's go, even if they settled the decision earlier. They can give both at once.
-
-- The orchestrator clears and the worker merges, so no session approves its own work. A worker without an orchestrator still needs the user's go.
-- Clearance covers one exact commit, so nothing pushed later merges unchecked. Workers don't turn on auto-merge, which could merge after the user asks to hold.
-- A repository without checks still needs the user's go, because nothing outside the worker's own session has tested the change.
-- A merge that triggers a deployment to real infrastructure needs the user's go.
-
-The opt-in never overrides branch protection, required reviewers or any other repository rule. If a person has to approve, the pull request waits for them. The client's own permission settings also still apply and may stop a worker from merging. These are instructions to the agents, not enforcement. Use branch protection for anything that must never merge unseen.
 
 ## Queue and hooks
 

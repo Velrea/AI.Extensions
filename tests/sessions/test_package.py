@@ -11,8 +11,6 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "plugins/sessions"
 SKILLS = {"skills/orchestrator/SKILL.md", "skills/worker/SKILL.md"}
-OPT_IN = ("Autonomous merging: allowed when a Sessions orchestrator clears the pull request. "
-          "Otherwise, merge only on the user's go.")
 
 
 class Packaging(unittest.TestCase):
@@ -26,11 +24,6 @@ class Packaging(unittest.TestCase):
         self.assertEqual(manifest["name"], "sessions")
         self.assertNotIn("hooks", manifest)
         self.assertNotIn("extensions", manifest)
-
-    def test_skills_and_docs_give_the_same_opt_in_line(self):
-        for path in [PLUGIN / skill for skill in sorted(SKILLS)] + [ROOT / "docs/sessions.md"]:
-            with self.subTest(path=path.name):
-                self.assertIn(OPT_IN, path.read_text(encoding="utf-8"))
 
     def test_portable_release_contains_both_original_skills(self):
         with tempfile.TemporaryDirectory(prefix="sessions release ") as tmp:
