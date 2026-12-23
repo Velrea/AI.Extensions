@@ -37,4 +37,4 @@ The commit that applies a full groom carries a `Groomed:` line in its message. T
 
 ## Reporting
 
-Prepare corrections for what is clearly wrong without asking. When content moves out of a document being deleted, carry over every part. Drop only what is wrong, and list each drop with its reason. Ask only about a call close to the line. Tell the user what changed and what needs their call, as numbered one-liners of ten words or fewer and nothing more. Give details only when the user asks for one by number.
+Follow the [shared rules](../../references/shared-rules.md) on when to ask. Prepare corrections for what is clearly wrong. When content moves out of a document being deleted, carry over every part. Drop only what is wrong, and list each drop with its reason. Tell the user what changed and what needs their call, as numbered one-liners of ten words or fewer and nothing more. Give details only when the user asks for one by number.
