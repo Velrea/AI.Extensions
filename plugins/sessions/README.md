@@ -34,11 +34,7 @@ For one change, try “Own the CSV export feature, including tests and an indepe
 
 ## Let routine work merge without you
 
-Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has this exact line:
-
-```
-Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.
-```
+Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has the exact line quoted under [Merge and close](skills/orchestrator/SKILL.md#merge-and-close).
 
 Decisions that are yours still wait for you, and branch protection and required reviewers still apply.
 

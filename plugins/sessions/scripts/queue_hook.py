@@ -1,8 +1,4 @@
-"""Keep an orchestrator's queue complete. Python 3.9+, standard library.
-
-A session is an orchestrator once its queue.md exists. Without that file every event exits and writes nothing. The hook only adds to inbox.jsonl
-beside it. The orchestrator alone writes the queue.
-"""
+"""Keep an orchestrator's queue complete. Python 3.9+, standard library only."""
 
 import collections
 import datetime
@@ -14,16 +10,13 @@ import re
 import sys
 import time
 
-# A message another session sent, in Claude Code and in Codex, and the wrapper around the
-# desktop app's note that a session this one started has finished a turn. Each of these
-# tags starts a line. One in the middle of a line is only being mentioned.
+# A tag in the middle of a line is only being mentioned.
 TAG = re.compile(r"(?m)^[ \t]*<(/?)(cross-session-message|codex_delegation|system-reminder)\b([^>]{0,1000})>")
 NOTE = re.compile(r'The session "[^\n]*? you started \(([^)\s]+)\)')
 KEEP = 30 * 24 * 60 * 60
 
 
 def blocks(text):
-    """Yield (tag, attributes, body) for each outermost block. A block can quote others."""
     tags = list(TAG.finditer(text))
     last = {tag[2]: at for at, tag in enumerate(tags) if tag[1]}
     at = 0
@@ -33,14 +26,14 @@ def blocks(text):
         if start[1]:
             continue
         if end < at:
-            # Never closed. The user's own words can follow a note, which is one line.
+            # The user's own words can follow an unclosed note, which is one line.
             rest = text[start.end():].strip()
             note = start[2] == "system-reminder"
             yield start[2], start[3], rest.split("\n", 1)[0] if note else rest
             if note:
                 continue
             return
-        # When the tags don't balance, run to the last closing one rather than cut short.
+        # Unbalanced tags run to the last closing one, so no text is lost.
         for next_at in range(at, end):
             if tags[next_at][2] == start[2]:
                 depth += -1 if tags[next_at][1] else 1
@@ -52,20 +45,15 @@ def blocks(text):
 
 
 def counts(names, workers):
-    """Is one of these ids on the Workers line, however it is written, or no id at all?"""
     if not re.search(r"(?=[\w-]*\d)[\w-]{8,}", workers):
         return True
     return any(re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", workers) for name in names)
 
 
 def arrivals(text, workers):
-    """Yield (sender, text) for each worker message, never the user's own words.
-
-    Anyone can send a message, so the queue's Workers line decides whose count. With no
-    one listed, all do. A note is only ever about a session this one started.
-    """
     for tag, attributes, body in blocks(text):
         if tag == "system-reminder":
+            # A note is only ever about a session this one started.
             note = NOTE.match(body)
             if note:
                 yield note[1], body
@@ -81,7 +69,6 @@ def arrivals(text, workers):
 
 
 def polled(response):
-    """Yield (sender, text, turn) for each finished turn in a Codex wait_threads result."""
     for part in response["content"]:
         try:
             polls = json.loads(part["text"])["polls"]
@@ -98,7 +85,6 @@ def polled(response):
 
 
 def recorded(transcript, since):
-    """Yield text delivered to the session, including messages that arrived mid-turn."""
     with open(transcript, encoding="utf-8", errors="replace") as lines:
         for line in lines:
             if not any(mark in line for mark in ("cross-session-message", "you started (")):
@@ -111,7 +97,7 @@ def recorded(transcript, since):
                 attached = record.get("attachment") or {}
                 if record["type"] == "user":
                     content = record["message"]["content"]
-                elif attached.get("type") == "queued_command":
+                elif attached.get("type") == "queued_command":  # A message that arrived mid-turn is stored this way.
                     content = attached["prompt"]
                 else:
                     continue
@@ -125,26 +111,22 @@ def recorded(transcript, since):
 
 
 def read(path):
-    """Decode what an editor or Windows PowerShell may have written."""
     data = path.read_bytes()
+    # Windows PowerShell and some editors save UTF-16.
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return data.decode("utf-16", errors="replace")
     return data.decode("utf-8-sig", errors="replace")
 
 
 def place():
-    """Return the app's own folder and where its queues are in it, by session id.
-
-    Codex only lets a session write to its own folder under visualizations.
-    """
     if os.environ.get("PLUGIN_ROOT"):  # Only Codex sets this.
         home = os.environ.get("CODEX_HOME") or Path.home() / ".codex"
+        # Codex only lets a session write to its own folder here.
         return Path(home), "visualizations/*/*/*/{}/orchestrator-queue"
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"), "orchestrator-queues/{}"
 
 
 def clean(current):
-    """Delete this app's other queues that nobody has touched for 30 days, and nothing else."""
     home, queues = place()
     for folder in list(home.glob(queues.format("*"))):
         try:
@@ -183,9 +165,9 @@ class Queue:
                 continue  # One damaged line must not hide the rest.
 
     def append(self, row):
-        # Plain ASCII, so no character in a message can split or break a line. The leading
-        # line break keeps this row apart from one that was cut off.
+        # Start on a new line in case the last row was cut off.
         torn = self.inbox.exists() and not self.inbox.read_bytes().endswith(b"\n")
+        # ASCII, so no character in a message can break a line.
         with open(self.inbox, "a", encoding="ascii", newline="\n") as inbox:
             inbox.write("\n" * torn + json.dumps(row) + "\n")
 
@@ -196,9 +178,9 @@ class Queue:
         return entry["n"]
 
     def catch_up(self, transcript):
-        """Save what the transcript holds and the inbox does not, counting repeats."""
         if not transcript or not os.path.isfile(transcript):
             return
+        # Counted, because a worker can send the same words twice.
         known = collections.Counter((e["from"], e["text"]) for e in self.entries)
         for text in recorded(transcript, self.since):
             for message in arrivals(text, self.workers):

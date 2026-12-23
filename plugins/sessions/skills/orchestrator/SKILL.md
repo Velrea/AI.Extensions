@@ -5,6 +5,8 @@ description: Use when asked to plan and coordinate a batch of features, fixes or
 
 # Orchestrator
 
+Read the [shared rules](../../references/shared-rules.md) now and again after every compaction.
+
 Rename this session `Orchestrator: <goal>` unless the user chose its title or another session dispatched it. Stay free to talk. Hand research, quick fixes and anything slow to background sub-agents.
 
 ## Shape
@@ -18,7 +20,7 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 
 - Open one session per group and tell it to use `worker`. Give it the items, settled decisions, authority and dependencies. Share its link and confirm it started.
 - Keep private notes of assignments, decisions, holds and blockers. On resume, check them and the queue against the actual sessions and pull requests.
-- Relay corrections to every affected worker. A pause holds until the user lifts it.
+- Relay corrections to every affected worker.
 
 ## Queue
 
@@ -57,16 +59,18 @@ Tell the user where things stand when asked and, once no question is open, when 
 
 1. Clear a worker to merge its pull request only after a clean independent review of the current diff, passing checks and the user's go. First reread the worker's reports and settle every Trunk and Root item with the user.
 2. Skip the go only if nothing in the pull request or its deployment is a Trunk or Root decision and the default branch's root `AGENTS.md` or `CLAUDE.md` says exactly: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` If that is missing or unclear, get the go.
-3. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. If it had to resolve conflicts, require another review.
+3. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. Require another review when the shared rules call for one.
 4. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
 
 Never make the user classify a decision. Ask one question at a time and keep other work moving.
 
-| Level | Decision | Action | Example |
-| --- | --- | --- | --- |
-| Leaf | Routine and reversible | Act quietly. | Check that a worker picked up a correction. |
-| Branch | Changes the plan within your authority | Act, then tell the user. | Reorder groups to avoid conflicting edits. |
-| Trunk | Needs permission, spends money, touches real infrastructure or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
-| Root | Depends on the user's priorities | Ask which comes first. | Keep the release date or the full scope? |
+Branch covers changes to the plan within your authority. Report those to the user.
+
+| Level | Example |
+| --- | --- |
+| Leaf | Check that a worker picked up a correction. |
+| Branch | Reorder groups to avoid conflicting edits. |
+| Trunk | Turn a single fix into a shared refactor. |
+| Root | Keep the release date or the full scope? |

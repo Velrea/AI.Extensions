@@ -42,7 +42,7 @@ class QueueHook(unittest.TestCase):
         (self.folder / "queue.md").write_text(text, encoding="utf-8")
 
     def env(self, **more):
-        """The host's environment, with a temporary home and no trace of the app running the tests."""
+        # The app running the tests must not leak into them.
         env = {name: value for name, value in os.environ.items()
                if name not in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT")}
         return dict(env, HOME=str(self.home), USERPROFILE=str(self.home), **more)

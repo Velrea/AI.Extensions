@@ -15,9 +15,8 @@ def package(output):
     with zipfile.ZipFile(output, "x", zipfile.ZIP_DEFLATED) as archive:
         archive.write(SOURCE.parents[1] / "LICENSE.md", "LICENSE.md")
         archive.writestr("plugin.json", json.dumps(manifest, indent=2))
-        for name in ("orchestrator", "worker"):
-            skill = f"skills/{name}/SKILL.md"
-            archive.write(SOURCE / skill, skill)
+        for name in ("skills/orchestrator/SKILL.md", "skills/worker/SKILL.md", "references/shared-rules.md"):
+            archive.write(SOURCE / name, name)
 
 
 if __name__ == "__main__":
