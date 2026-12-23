@@ -18,4 +18,4 @@ Write the handoff's content as you would without this skill. This skill adds onl
 
 ## Resuming
 
-When a handoff file is passed in, read it, delete it at once, and carry on from its contents alone.
+When a handoff file is passed in, follow the resume instruction above and carry on from its contents alone.
