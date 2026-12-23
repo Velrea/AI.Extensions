@@ -36,14 +36,14 @@ Workers: <session id> <session id>
 ```
 
 - List each worker's session id when you dispatch it or take it over, and keep it listed. Until one is listed, messages from any session are saved.
-- Give each question and problem its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
+- Give each question and problem for the user its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
 - Check a line off once the user has settled it or it needs nothing from them.
 - Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
 - If you can't write there, don't ask for permission. Tell the user once that messages aren't being saved, and keep the same list in your notes.
 
 ## Report
 
-When a worker reports, read all of it. A note that a session finished can be cut short, so open the session. Then queue every question it leaves for the user and every problem it found, in plain words, with what goes wrong and how serious it is. Skip any question the user already answered in the worker's session.
+When a worker reports, read all of it. A note that a session finished can be cut short, so open the session. Handle Leaf and Branch questions and problems yourself. Queue every Trunk and Root one in plain words, with what goes wrong and how serious it is. Skip any question the user already answered in the worker's session.
 
 - While the user is on a question, add to the queue without a word. Interrupt only when waiting would cause harm or waste a lot of work.
 - Once they answer, bring up the one item that matters most: "While you were on that, this came in." You judge the order. If nothing is open, bring it up right away.
@@ -55,9 +55,10 @@ Tell the user where things stand when asked and, once no question is open, when 
 
 ## Merge and close
 
-1. Merge a pull request only after a clean review, passing checks and the user's go. Before asking, reread the worker's reports and clear every question and problem in them from the queue with the user.
-2. Choose the order. After each merge, have the next worker rebase and retest. If it had to resolve conflicts, require another review.
-3. Archive a session once its pull request is merged and no decision or cleanup remains.
+1. Clear a worker to merge its pull request only after a clean independent review of the current diff, passing checks and the user's go. First reread the worker's reports and settle every Trunk and Root item with the user.
+2. Skip the go only if nothing in the pull request or its deployment is a Trunk or Root decision and the default branch's root `AGENTS.md` or `CLAUDE.md` says exactly: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` If that is missing or unclear, get the go.
+3. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. If it had to resolve conflicts, require another review.
+4. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
 
@@ -67,5 +68,5 @@ Never make the user classify a decision. Ask one question at a time and keep oth
 | --- | --- | --- | --- |
 | Leaf | Routine and reversible | Act quietly. | Check that a worker picked up a correction. |
 | Branch | Changes the plan within your authority | Act, then tell the user. | Reorder groups to avoid conflicting edits. |
-| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
+| Trunk | Needs permission, spends money, touches real infrastructure or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
 | Root | Depends on the user's priorities | Ask which comes first. | Keep the release date or the full scope? |

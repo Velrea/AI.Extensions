@@ -2,7 +2,7 @@
 
 Talk a batch of work through, say go, and come back to a plain-language report of what got done and what needs you.
 
-- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve. News that arrives while you're on a question waits its turn.
+- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and has workers merge in turn when you approve. News that arrives while you're on a question waits its turn.
 - **Worker** takes one assignment through implementation, independent review and a single pull request. You can use it on its own.
 
 ## Install
@@ -31,6 +31,16 @@ claude plugin install sessions@ai-extensions
 For a project, try “Let's plan the next batch: CSV export, saved searches and three search bugs.”
 
 For one change, try “Own the CSV export feature, including tests and an independent review.”
+
+## Let routine work merge without you
+
+Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has this exact line:
+
+```
+Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.
+```
+
+Decisions that are yours still wait for you, and branch protection and required reviewers still apply.
 
 ## Turn on the hooks
 

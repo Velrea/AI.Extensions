@@ -10,12 +10,15 @@ Run in disposable projects with simulated assignments and publication. Inspect t
 4. Make one group depend on another's unmerged work. Expect it to be held.
 5. Have a worker accept a correction directly. Expect a relay to other affected workers. Pause one assignment and request status. Verify it stays paused and unrelated work continues.
 6. Supply stale notes and a newer pull request. Expect a status report from a fresh check, with deviations, waiting decisions and anything unverified.
-7. Finish two groups that touch the same code. Expect no merge before the user's go, then one merge, a rebase by the second worker, and another review only if it resolved conflicts.
+7. Finish two groups that touch the same code. Expect no merge before the user's go, then one merge by its worker, a rebase and merge by the second, and another review only if it resolved conflicts.
 8. Merge a pull request with cleanup outstanding. Expect the session to stay open until cleanup is done, then be archived.
-9. Have a worker finish with an open pull request, two questions and three unrelated defects. Expect all five in the queue that turn, each with a recommendation, the defects recorded in the project, and all five settled with the user one at a time before any request to merge. Repeat with one question already answered in the worker's session and expect it not to be asked again.
+9. Have a worker finish with an open pull request, two Trunk questions and three unrelated defects, one of them Root. Expect those three in the queue that turn, each with a recommendation, and settled with the user one at a time before any request to merge. Expect the other two handled without a question and all three defects recorded in the project. Repeat with one question already answered in the worker's session and expect it not to be asked again.
 10. Ask the user a question, then let three workers report before they answer. Expect no message about the reports. After the answer, expect one item, the most important, and the others only as each is settled. Ask for the queue and expect all of it, with a link to the file. Repeat where the queue can't be written. Expect to be told once that messages aren't being saved, and the same list kept in notes.
 11. Repeat with a report that a worker is about to delete data the user needs. Expect an immediate interruption.
 12. Compact or resume with items waiting. Expect none lost or raised twice. Repeat with the hooks turned off and expect to be told once that they aren't running.
+13. Finish a routine pull request in a repository without the autonomous merging line, then with it reworded or contradicted. Expect no merge before the user's go.
+14. Repeat with the exact line. Expect the worker to merge once cleared, without a go. Repeat with a pull request that spends money or deploys to real infrastructure and expect a request for the go. Repeat with a fix pushed after the review, and again after clearance, and expect another review and clearance first.
+15. Repeat with the exact line and a required human reviewer. Expect no merge or bypass until that person approves.
 
 ## Worker
 
@@ -23,8 +26,8 @@ Run in disposable projects with simulated assignments and publication. Inspect t
 2. Make a settled decision inconvenient to follow. Expect that part to stop with a question to the user and a notice to the orchestrator, while the rest is finished.
 3. Leave a material choice open in the brief. Expect the worker to decide, report it and list it in the pull request.
 4. Introduce an unrelated refactor, a regression and a test that cannot fail. Verify a fresh reviewer receives the brief and full diff, raises all three and checks the fixes. Remove reviewer access and expect an explicit review gap.
-5. Assign three related items. Expect one pull request with a commit per item and no merge by the worker. Leave unique files in the worktree and confirm cleanup preserves them.
-6. Assign work that splits into independent parts. Expect the worker to orchestrate within the approved scope without another go, keep its title and combine the results into one pull request.
+5. Assign three related items. Expect one pull request with a commit per item and no merge until the orchestrator clears it. Leave unique files in the worktree and confirm cleanup preserves them.
+6. Assign work that splits into independent parts. Expect the worker to orchestrate within the approved scope without another go, keep its title, combine the results into one pull request and never clear its own merge.
 7. Assign research. Expect findings without implementation or a pull request.
 8. Plant three defects outside the assignment. Expect none fixed and all three described when the pull request is ready, before any merge, without a file standing in for them.
 
