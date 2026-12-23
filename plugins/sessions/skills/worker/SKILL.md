@@ -16,10 +16,14 @@ Own the assignment until it is merged and cleaned up. For research, return findi
 
 ## Review and deliver
 
-1. Give a fresh sub-agent the brief, corrections and full diff. Have it check every item against what was asked, plus correctness, design, needless complexity and whether the tests would catch real defects. Fix and recheck until clean. Report if no independent review was possible.
+1. Give a fresh sub-agent the brief, corrections and full diff. Have it use the relevant skills and check every item against what was asked, plus correctness, design, needless complexity and whether the tests would catch real defects. Fix and recheck until clean. Report if no independent review was possible.
 2. When authorized, open one pull request for the assignment. Summarize what changed in plain language and list every deviation.
-3. See it through feedback and failing checks. Rebase and retest when asked, and repeat the review if you resolved conflicts.
-4. Leave merging to the orchestrator. Without one, merge only on the user's go. Then clean up only your own workspace.
+3. See it through feedback and failing checks. Rebase and retest when asked, and repeat the review if you resolved conflicts or pushed anything else since it, except a clean rebase.
+4. Leave merging to the orchestrator unless it clears you to merge. Without one, merge only on the user's go, even if the repository allows autonomous merging. Splitting your own assignment doesn't make you the orchestrator that clears it.
+   - Before asking for clearance, report the commit reviewed, the result, anything pushed since and the state of the checks.
+   - Once cleared, confirm that the root `AGENTS.md` or `CLAUDE.md` on the default branch has this exact line, with nothing contradicting it: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` Merge only the exact commit cleared. If it changed, a check fails or a new question comes up, stop and report.
+   - Merge the way the repository's rules require. Never use an administrator override, approve for someone else, change a rule or turn on auto-merge. If a person has to approve, tell the orchestrator who and wait.
+5. Tell the orchestrator as soon as it is merged, then clean up only your own workspace.
 
 ## Report problems outside the assignment
 
@@ -31,9 +35,9 @@ Leave them unfixed. When the pull request or research is ready, and before any m
 | --- | --- | --- | --- |
 | Leaf | Routine and reversible | Act quietly. | Fix a typo in the feature. |
 | Branch | Material choice the brief left open | Act, then report it. | Stream a large export to save memory. |
-| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Replace the agreed file format. |
+| Trunk | Needs permission, touches real infrastructure, spends money or departs from a settled decision | Recommend and wait. | Replace the agreed file format. |
 | Root | Depends on the user's priorities | Ask which comes first. | Faster exports or smaller files? |
 
 For Trunk or Root, stop that part, ask the user one self-contained question in this session and finish everything that doesn't depend on the answer. A pause holds until the user lifts it.
 
-Tell the orchestrator, if there is one, when you start, make a Branch choice, need the user, receive a correction, open the pull request or finish. Don't wait for a reply.
+Tell the orchestrator, if there is one, when you start, make a Branch choice, need the user, receive a correction, open the pull request, are ready to merge or finish. Don't wait for a reply, except for clearance to merge.

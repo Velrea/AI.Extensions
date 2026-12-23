@@ -55,9 +55,27 @@ Tell the user where things stand when asked and, once no question is open, when 
 
 ## Merge and close
 
-1. Merge a pull request only after a clean review, passing checks and the user's go. Before asking, reread the worker's reports and clear every question and problem in them from the queue with the user.
-2. Choose the order. After each merge, have the next worker rebase and retest. If it had to resolve conflicts, require another review.
-3. Archive a session once its pull request is merged and no decision or cleanup remains.
+Autonomous merging is off unless the repository's root `AGENTS.md` or `CLAUDE.md`, on its default branch, has this exact line as a rule:
+
+```
+Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.
+```
+
+If it is missing, reworded, contradicted or only in a pull request, it is off. An instruction from the user to hold or ask first always wins.
+
+Either way, never bypass branch protection, required reviewers or any other repository rule. If a person has to approve, queue who and what it is waiting for and keep other work moving. Recheck whenever you report or resume, and go on once they approve.
+
+1. **Off:** Merge a pull request only after a clean review, passing checks and the user's go. Before asking, reread the worker's reports and clear every question and problem in them from the queue with the user.
+2. **On:** You are the gatekeeper. Reread the worker's reports and check the pull request yourself, then clear it for its worker to merge once all of these are true:
+   - A fresh sub-agent with separate context, using the relevant skills, reviewed the full diff and came back clean. Only a rebase without conflicts may follow that review.
+   - Every check has finished and passed. If the repository runs none, ask the user.
+   - Nothing in it is a Trunk or Root decision, including what a deployment triggered by the merge would touch.
+   - No question for the user about it or from its worker is open. Problems outside the assignment stay in the queue but don't hold the merge unless they need an answer first.
+   - It is this pull request's turn, given overlaps and dependencies.
+
+   Name the exact commit you clear. Send back anything the worker can fix. If only the user can settle what's missing, ask, and clear it on their go. Mention each merge in your next report.
+3. Choose the order. After each merge, have the next worker rebase and retest. If it had to resolve conflicts, require another review.
+4. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
 
@@ -67,5 +85,5 @@ Never make the user classify a decision. Ask one question at a time and keep oth
 | --- | --- | --- | --- |
 | Leaf | Routine and reversible | Act quietly. | Check that a worker picked up a correction. |
 | Branch | Changes the plan within your authority | Act, then tell the user. | Reorder groups to avoid conflicting edits. |
-| Trunk | Needs permission or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
+| Trunk | Needs permission, touches real infrastructure, spends money or departs from a settled decision | Recommend and wait. | Turn a single fix into a shared refactor. |
 | Root | Depends on the user's priorities | Ask which comes first. | Keep the release date or the full scope? |

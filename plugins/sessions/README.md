@@ -2,7 +2,7 @@
 
 Talk a batch of work through, say go, and come back to a plain-language report of what got done and what needs you.
 
-- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve. News that arrives while you're on a question waits its turn.
+- **Orchestrator** settles the work with you, hands related items to the same worker, reports back and merges when you approve. A repository can [opt in](../../docs/sessions.md#autonomous-merging) to merging routine work without waiting for you. News that arrives while you're on a question waits its turn.
 - **Worker** takes one assignment through implementation, independent review and a single pull request. You can use it on its own.
 
 ## Install
