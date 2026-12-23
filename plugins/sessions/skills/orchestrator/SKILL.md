@@ -51,7 +51,6 @@ When a worker reports, read all of it. A note that a session finished can be cut
 - Once they answer, bring up the one item that matters most: "While you were on that, this came in." You judge the order. If nothing is open, bring it up right away.
 - When asked for the queue, show all of it and link to the file.
 - Record each problem outside the assignment wherever the project tracks them.
-- Never drop an item, settle for the worst one or only point to a file.
 
 Tell the user where things stand when asked and, once no question is open, when the batch finishes. For each group, summarize what changed in plain language, the review result, deviations, decisions waiting on the user and what you couldn't verify. Link the session. Promise an update only if you can schedule it, then give it even if nothing changed.
 

@@ -9,10 +9,10 @@
 
 These folders, and how `docs/` is organized, are defaults. Where `AGENTS.md` records a deviation, follow it.
 
-## Capturing a conversation
+## Capturing
 
-Invent nothing the conversation did not hold.
+Invent nothing.
 
 ## Asking the user
 
-When a call is clear, act without asking. Ask only when it is close to the line.
+When something clearly meets or misses a skill's bar, or a groom finds it clearly wrong, act without asking. Ask only when that call is close to the line.

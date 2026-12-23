@@ -33,7 +33,7 @@ def blocks(text):
             if note:
                 continue
             return
-        # Unbalanced tags run to the last closing one, so no text is lost.
+        # When tags are unbalanced, stopping early would lose text.
         for next_at in range(at, end):
             if tags[next_at][2] == start[2]:
                 depth += -1 if tags[next_at][1] else 1

@@ -13,4 +13,8 @@ A pause holds until the user lifts it.
 
 ## After a review
 
-If the worker resolved conflicts or made other changes after the review, repeat it before merging.
+The worker repeats the review if it resolved conflicts or made other changes after it.
+
+## Reporting problems and questions
+
+Never drop a problem or question that your skill has you report or queue. Never give only a count, the worst one or a pointer to a file.
