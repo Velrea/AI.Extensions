@@ -55,9 +55,9 @@ Tell the user where things stand when asked and, once no question is open, when 
 
 ## Merge and close
 
-1. Clear a pull request to merge only after a clean review, passing checks and the user's go. First reread the worker's reports and settle every Trunk and Root item with the user.
-2. Skip the go only if the pull request holds no Trunk or Root decision and the default branch's root `AGENTS.md` or `CLAUDE.md` says exactly: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.`
-3. Choose the order. Have one worker at a time rebase, retest and merge. If it had to resolve conflicts, require another review first.
+1. Clear a worker to merge its pull request only after a clean independent review of the current diff, passing checks and the user's go. First reread the worker's reports and settle every Trunk and Root item with the user.
+2. Skip the go only if nothing in the pull request or its deployment is a Trunk or Root decision and the default branch's root `AGENTS.md` or `CLAUDE.md` says exactly: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` If that is missing or unclear, get the go.
+3. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. If it had to resolve conflicts, require another review.
 4. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
