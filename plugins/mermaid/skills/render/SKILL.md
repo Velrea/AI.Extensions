@@ -1,6 +1,6 @@
 ---
 name: render
-description: "Use to preview Mermaid diagrams in Markdown or .mmd files, render them to PNG, or check for errors and readability."
+description: "Use to render Mermaid diagrams as images and check them for problems."
 ---
 
 Resolve [the renderer](../../scripts/render.mjs) relative to this installed `SKILL.md`. Keep the working directory unchanged so input paths resolve from the user's project.

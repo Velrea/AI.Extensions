@@ -1,6 +1,6 @@
 ---
 name: worker
-description: Use when assigned features, fixes, a refactor or research by an orchestrator, or when the user asks this session to own a deliverable independently.
+description: Use when an orchestrator assigns this session work, or when the user asks it to own a deliverable independently.
 ---
 
 # Worker

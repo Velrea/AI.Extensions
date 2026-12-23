@@ -1,6 +1,6 @@
 ---
 name: document
-description: "Use when writing or updating repository documentation, including README.md, AGENTS.md, and high-level guides."
+description: "Use when writing or updating repository documentation, including instructions for agents."
 ---
 
 Read the [shared rules](../../references/shared-rules.md) first.

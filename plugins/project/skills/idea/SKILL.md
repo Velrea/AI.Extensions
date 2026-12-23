@@ -1,6 +1,6 @@
 ---
 name: idea
-description: "Use when asked to capture an idea for later or triage saved ideas by deciding which to promote, drop, or keep."
+description: "Use when asked to capture an idea for later or triage saved ideas."
 ---
 
 Read the [shared rules](../../references/shared-rules.md) first.

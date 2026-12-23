@@ -1,6 +1,6 @@
 ---
 name: groom
-description: "Use before editing code, tests, or configuration for a feature, fix, or refactor, or when asked to groom the repository. Keep docs, decisions, ideas, and work items current."
+description: "Use before changing code or configuration, or when asked to groom the repository. Keep its documentation and project records current."
 ---
 
 Grooming keeps documents, decision records, ideas, and work items true to the code: it finds what has drifted, what is missing, and what is dead.

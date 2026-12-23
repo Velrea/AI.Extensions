@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Use when asked to plan and coordinate a batch of features, fixes or research across sessions, take over a project as orchestrator, or report status across its assignments.
+description: Use when asked to plan and coordinate several pieces of work across sessions, take over a project as orchestrator, or report where that work stands.
 ---
 
 # Orchestrator
@@ -31,24 +31,26 @@ Keep everything waiting for the user in `queue.md`, in this folder:
 
 Create the file before anything else. That turns on the plugin's hooks, which save each worker message, numbered, to `inbox.jsonl` beside it.
 
+- List each worker's session id, on one line that starts with `Workers:`, when you dispatch it or take it over, and keep it listed. Until one is listed, messages from any session are saved.
+- Give each question and problem for the user its own line: what it is, what you need from the user and your recommendation. Start with its number, written `in-<number>`. Every number needs a line, even if nothing in it needs the user.
+- Check a line off once the user has settled it or it needs nothing from them.
+- Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
+- If you can't write there, don't ask for permission. Tell the user once that messages aren't being saved, and keep the same list in your notes.
+
+For example:
+
 ```
 Workers: <session id> <session id>
 - [ ] in-3 CSV export: pick a date format. Recommend ISO 8601.
 - [x] in-1 in-2
 ```
 
-- List each worker's session id when you dispatch it or take it over, and keep it listed. Until one is listed, messages from any session are saved.
-- Give each question and problem for the user its own line: what it is, what you need from the user and your recommendation. Start with its number. Every number needs a line, even if nothing in it needs the user.
-- Check a line off once the user has settled it or it needs nothing from them.
-- Add news the hooks don't save, such as sub-agent results. If `inbox.jsonl` is missing the turn after you create the queue, the hooks aren't running. Tell the user once and add every report yourself.
-- If you can't write there, don't ask for permission. Tell the user once that messages aren't being saved, and keep the same list in your notes.
-
 ## Report
 
 When a worker reports, read all of it. A note that a session finished can be cut short, so open the session. Handle Leaf and Branch questions and problems yourself. Queue every Trunk and Root one in plain words, with what goes wrong and how serious it is. Skip any question the user already answered in the worker's session.
 
 - While the user is on a question, add to the queue without a word. Interrupt only when waiting would cause harm or waste a lot of work.
-- Once they answer, bring up the one item that matters most: "While you were on that, this came in." You judge the order. If nothing is open, bring it up right away.
+- Once they answer, bring up the one item that matters most, for example: "While you were on that, this came in." You judge the order. If nothing is open, bring it up right away.
 - When asked for the queue, show all of it and link to the file.
 - Record each problem outside the assignment wherever the project tracks them.
 
