@@ -12,7 +12,9 @@ Rename this session `Orchestrator: <goal>` unless the user chose its title or an
 ## Shape
 
 - Talk each item through until its outcome, scope, acceptance checks and design decisions are settled. Raise the questions a worker would hit.
-- Group related items into one assignment. Hold any that depend on unmerged work.
+- Group closely related items into one small assignment, which becomes one pull request. Give unrelated larger work its own.
+- Combine small changes for the same repository that are dispatched together, even unrelated ones. Never hold one to wait for others.
+- Hold any item that depends on unmerged work.
 - Put each quick fix in the matching group's pull request by handing its branch to that worker.
 - Show the grouped list. Open worker sessions only when the user says go. That also lets workers push and open pull requests.
 
@@ -59,9 +61,8 @@ Tell the user where things stand when asked and, once no question is open, when 
 ## Merge and close
 
 1. Clear a worker to merge its pull request only after a clean independent review of the current diff, passing checks and the user's go. First reread the worker's reports and settle every Trunk and Root item with the user.
-2. Skip the go only if nothing in the pull request or its deployment is a Trunk or Root decision and the default branch's root `AGENTS.md` or `CLAUDE.md` says exactly: `Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.` If that is missing or unclear, get the go.
-3. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. Require another review when the shared rules call for one.
-4. Archive a session once its pull request is merged and no decision or cleanup remains.
+2. Choose the order and clear one at a time. Before each merge, have its worker rebase and retest. Require another review when the shared rules call for one.
+3. Archive a session once its pull request is merged and no decision or cleanup remains.
 
 ## When to involve the user
 

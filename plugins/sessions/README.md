@@ -32,12 +32,6 @@ For a project, try “Let's plan the next batch: CSV export, saved searches and 
 
 For one change, try “Own the CSV export feature, including tests and an independent review.”
 
-## Let routine work merge without you
-
-Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has the exact line quoted under [Merge and close](skills/orchestrator/SKILL.md#merge-and-close).
-
-Decisions that are yours still wait for you, and branch protection and required reviewers still apply.
-
 ## Turn on the hooks
 
 Small hooks save messages from your workers to a file, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer and, for Claude Code on Windows, Git Bash.
