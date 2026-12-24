@@ -20,6 +20,6 @@ Each skill's [`description`](https://agentskills.io/specification#description-fi
 
 Run these commands from the repository root.
 
-- `python -B -m unittest discover -s tests/marketplace -v` checks [catalog and manifest parity](../tests/marketplace/test_catalog.py).
+- `python -B -m unittest discover -s tests/marketplace -v` checks [catalog and manifest parity](../tests/marketplace/test_catalog.py) and that no plugin links outside its folder. GitHub runs it and the Sessions tests on every pull request.
 - `python -B tests/marketplace/install.py -v` requires the Codex and Claude Code CLIs on PATH. The [install test](../tests/marketplace/install.py) registers the checkout in temporary profiles, installs each plugin, queries the Codex app server's `skills/list` and checks Claude Code's installed skill inventory. It makes no model calls.
 - Run the [Sessions packaging checks](sessions.md#verification) and [Mermaid renderer tests](mermaid.md#tests) separately.

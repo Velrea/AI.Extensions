@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,3 +42,12 @@ class Marketplace(unittest.TestCase):
                 self.assertEqual(manifest, read(plugin / ".claude-plugin/plugin.json"))
                 self.assertEqual(manifest["name"], plugin.name)
                 self.assertTrue(list(plugin.glob("skills/*/SKILL.md")))
+
+    def test_links_stay_inside_the_plugin(self):
+        for plugin in filter(Path.is_dir, PLUGINS.iterdir()):
+            for doc in plugin.rglob("*.md"):
+                for link in re.findall(r"\]\(([^)#\s]+)", doc.read_text(encoding="utf-8")):
+                    with self.subTest(file=doc.relative_to(ROOT).as_posix(), link=link):
+                        self.assertNotRegex(link, r"github\.com/Velrea/[^/]+/(blob|tree)/")
+                        if "://" not in link and not link.startswith("mailto:"):
+                            self.assertTrue((doc.parent / link).resolve().is_relative_to(plugin.resolve()))

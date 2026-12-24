@@ -34,24 +34,26 @@ For one change, try “Own the CSV export feature, including tests and an indepe
 
 ## Let routine work merge without you
 
-Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has this exact line:
-
-```
-Autonomous merging: allowed when a Sessions orchestrator clears the pull request. Otherwise, merge only on the user's go.
-```
+Nothing merges without your go unless the repository's root `AGENTS.md` or `CLAUDE.md` has the exact line quoted under [Merge and close](skills/orchestrator/SKILL.md#merge-and-close).
 
 Decisions that are yours still wait for you, and branch protection and required reviewers still apply.
 
 ## Turn on the hooks
 
-Small [hooks](../../docs/sessions.md#queue-and-hooks) save messages from your workers to a file, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer.
+Small hooks save messages from your workers to a file, so keeping them doesn't depend on the orchestrator's memory. They leave out sub-agent results and background task notices, which the orchestrator reads itself. They need Python 3.9 or newer and, for Claude Code on Windows, Git Bash.
 
 - **Codex and the ChatGPT desktop app** skip the hooks until you approve each one under **Settings > Hooks**, or with `/hooks` in the CLI. Expect to approve them again after an update.
 - **Claude Code** runs them once the plugin is installed.
 - **ChatGPT on the web and mobile** has no documented hooks. The orchestrator follows the same rules from its instructions alone.
 
-You can [turn them off](../../docs/sessions.md#turn-the-hooks-off) at any time.
+To turn them off:
+
+- **For one session,** delete its `queue.md`. The orchestrator links to it when you ask for the queue. Delete the whole folder to remove the saved messages too.
+- **In Codex,** turn off each Sessions hook where you approved it.
+- **In Claude Code,** disable the plugin, or set `"disableAllHooks": true` in your settings to stop every hook. There is no switch for one plugin's hooks.
+
+The skills still work with the hooks off.
 
 ## Requirements
 
-Dispatch requires a client that can open accessible chats. Independent review requires sub-agent support. Agent Plugins 1.1 clients can use the [portable build](../../docs/sessions.md#portable-release).
+Dispatch requires a client that can open accessible chats. Independent review requires sub-agent support.

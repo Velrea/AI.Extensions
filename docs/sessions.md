@@ -1,6 +1,6 @@
 # Sessions
 
-The plugin ships two Markdown skills and a small hook script. Each role works from its own instructions.
+The plugin ships two Markdown skills and a small hook script. Each role works from its own instructions and the [rules both share](../plugins/sessions/references/shared-rules.md).
 
 - The [orchestrator](../plugins/sessions/skills/orchestrator/SKILL.md) settles each item with the user before dispatch, because workers run unattended and a gap in the brief becomes a guess. Nothing is dispatched without the user's go. It gives related items to one worker, reports on the batch, runs the merge queue and archives finished sessions.
 - The [worker](../plugins/sessions/skills/worker/SKILL.md) builds an assignment, gets an independent review and opens one pull request. It takes blocking questions directly to the user and keeps unaffected work moving. It can work alone or split its own assignment as an orchestrator.
@@ -47,11 +47,7 @@ The script needs Python 3.9 or newer, as `python` on Windows and `python3` elsew
 
 ### Turn the hooks off
 
-- **One session:** delete its `queue.md`.
-- **Codex:** turn off each Sessions hook in `/hooks`, or under **Settings > Hooks** in the desktop app.
-- **Claude Code:** there is no switch for one plugin's hooks. Disable the plugin, or set `"disableAllHooks": true` in your settings to stop every hook.
-
-The skill still works without them. Delete the queue folders above to remove the saved messages.
+Follow the steps in the [README](../plugins/sessions/README.md#turn-on-the-hooks).
 
 ## Operating limits
 
@@ -61,7 +57,7 @@ The skills cannot wake idle chats or confirm that someone heard an update. Make 
 
 ## Portable release
 
-Run `python scripts/package_sessions.py sessions.zip` at the repository root with a fresh output name. The archive contains the Agent Plugins 1.1 manifest, license and both skills. It leaves out the hooks, which use the Claude Code and Codex formats, so the orchestrator keeps the queue from its instructions alone.
+Run `python scripts/package_sessions.py sessions.zip` at the repository root with a fresh output name. The archive contains the Agent Plugins 1.1 manifest, license, both skills and their shared rules. It leaves out the hooks, which use the Claude Code and Codex formats, so the orchestrator keeps the queue from its instructions alone.
 
 Sessions keeps its Codex manifest in `.codex-plugin/plugin.json`. Codex CLI 0.167.0-alpha.3.2 loads no hooks from a plugin that has a `plugin.json` at its root.
 
