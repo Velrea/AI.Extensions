@@ -11,7 +11,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = {
     "project": ["work", "idea", "decide", "document", "groom"],
-    "general": ["handoff"],
     "mermaid": ["render"],
     "sessions": ["orchestrator", "worker"],
     "workshop": ["converge", "interview", "riff"],

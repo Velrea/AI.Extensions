@@ -1,6 +1,6 @@
 # AI.Extensions
 
-Use these plugins in Codex or Claude Code to manage project work, hand off a task, preview diagrams, coordinate sessions or explore an idea.
+Use these plugins in Codex or Claude Code to manage project work, preview diagrams, coordinate sessions or explore an idea.
 
 ## Install
 
@@ -27,7 +27,6 @@ In a new chat, try `/project:work` and ask what is ready.
 ## Plugins
 
 - [project](plugins/project/) captures ideas, tracks work, records decisions and keeps repository documentation current.
-- [general](plugins/general/) writes a one-time handoff and resumes work from it.
 - [mermaid](plugins/mermaid/) renders diagrams for review before you publish them. It needs Node.js and a Chromium-based browser.
 - [sessions](plugins/sessions/) lets you coordinate independent assignments across chats or take one change through review and delivery in a single chat.
 - [workshop](plugins/workshop/) helps you explore an idea, clarify what you want and choose between options.
