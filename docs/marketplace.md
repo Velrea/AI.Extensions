@@ -5,7 +5,6 @@ After [installation](../README.md#install), select a skill by its full name. For
 | Plugin | Skills in both clients | Client requirements |
 | --- | --- | --- |
 | [Project](../plugins/project/skills/) | `work`, `idea`, `decide`, `document`, `groom` | A large repository can be groomed one area at a time when delegation is unavailable. |
-| [General](../plugins/general/skills/) | `handoff` | Writes under `.codex/handoffs/` in Codex or `.claude/handoffs/` in Claude Code. The client needs permission to write there and delete the handoff when resuming. |
 | [Mermaid](../plugins/mermaid/skills/) | `render` | The [renderer](mermaid.md) uses Node.js and a Chromium-based browser. Visual review requires image access. |
 | [Sessions](../plugins/sessions/skills/) | `orchestrator`, `worker` | Dispatch, messaging and independent review depend on [client controls](sessions.md#operating-limits). The [hooks](sessions.md#queue-and-hooks) need Python 3.9 or newer and, in Codex, your approval. |
 | [Workshop](../plugins/workshop/skills/) | `interview`, `riff`, `converge` | Options can be presented in chat without a dedicated question tool. |
